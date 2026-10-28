@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -37,12 +38,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -67,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import com.ujwal.colai.core.data.DefaultServicesRepository
 import com.ujwal.colai.core.model.AIService
 import com.ujwal.colai.core.model.Session
+import com.ujwal.colai.core.support.SupportStateManager
 import com.ujwal.colai.core.ui.components.ActionSheetAction
 import com.ujwal.colai.core.ui.components.CupertinoActionSheetDialog
 import com.ujwal.colai.core.ui.components.CupertinoActiveBlue
@@ -74,6 +79,7 @@ import com.ujwal.colai.core.ui.components.CupertinoActivityIndicator
 import com.ujwal.colai.core.ui.components.CupertinoDarkBg
 import com.ujwal.colai.core.ui.components.CupertinoDestructiveRed
 import com.ujwal.colai.core.ui.components.CupertinoLightBg
+import com.ujwal.colai.core.ui.components.SupportColAIDialog
 import com.ujwal.colai.util.rememberHaptics
 
 /**
@@ -96,11 +102,14 @@ fun HomeScreen(
     onOpenManageSessions: (AIService) -> Unit,
     onOpenAddService: () -> Unit,
     onOpenSettings: () -> Unit,
+    onWatchAd: () -> Unit = {},
     onToggleTheme: (() -> Unit)? = null,
     isDarkTheme: Boolean = isSystemInDarkTheme(),
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isSupported by SupportStateManager.isSupported.collectAsState()
+    var showSupportModal by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
     val configuration = LocalConfiguration.current
     val isTablet = configuration.screenWidthDp > 600
@@ -132,7 +141,12 @@ fun HomeScreen(
                 // Empty State
                 HomeEmptyState(
                     isDark = isDarkTheme,
-                    onGetStarted = onOpenAddService
+                    onGetStarted = onOpenAddService,
+                    isSupported = isSupported,
+                    onSupportClicked = {
+                        haptics.selection()
+                        showSupportModal = true
+                    }
                 )
             } else {
                 // Exact 3-column Grid
@@ -143,20 +157,50 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    // Cupertino Large Title
+                    // Cupertino Large Title with Support Heart Icon
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text(
-                            text = "ColAI",
-                            style = androidx.compose.ui.text.TextStyle(
-                                fontSize = 34.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-1.0).sp
-                            ),
-                            color = if (isDarkTheme) Color.White else Color.Black,
+                        Row(
                             modifier = Modifier
                                 .statusBarsPadding()
-                                .padding(start = 4.dp, top = 8.dp, bottom = 8.dp)
-                        )
+                                .padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "ColAI",
+                                style = androidx.compose.ui.text.TextStyle(
+                                    fontSize = 34.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-1.0).sp
+                                ),
+                                color = if (isDarkTheme) Color.White else Color.Black
+                            )
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            IconButton(
+                                onClick = {
+                                    haptics.selection()
+                                    showSupportModal = true
+                                },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                if (isSupported) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Favorite,
+                                        contentDescription = "Support ColAI",
+                                        tint = Color(0xFFFF2D55),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.FavoriteBorder,
+                                        contentDescription = "Support ColAI",
+                                        tint = if (isDarkTheme) Color.White.copy(alpha = 0.75f) else Color.Black.copy(alpha = 0.65f),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     items(
@@ -242,6 +286,18 @@ fun HomeScreen(
                     title = service.name,
                     message = service.url,
                     actions = actions,
+                    isDark = isDarkTheme
+                )
+            }
+
+            // Support ColAI Modal Dialog
+            if (showSupportModal) {
+                SupportColAIDialog(
+                    onDismissRequest = { showSupportModal = false },
+                    onWatchAd = {
+                        showSupportModal = false
+                        onWatchAd()
+                    },
                     isDark = isDarkTheme
                 )
             }
@@ -455,91 +511,142 @@ fun FloatingLiquidGlassNavBar(
 @Composable
 private fun HomeEmptyState(
     isDark: Boolean,
-    onGetStarted: () -> Unit
+    onGetStarted: () -> Unit,
+    isSupported: Boolean = false,
+    onSupportClicked: () -> Unit = {}
 ) {
     val haptics = rememberHaptics()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .statusBarsPadding()
+            .padding(horizontal = 24.dp)
     ) {
-        val glassBg = Brush.linearGradient(
-            colors = listOf(
-                (if (isDark) Color.White else Color.Black).copy(alpha = 0.10f),
-                (if (isDark) Color.White else Color.Black).copy(alpha = 0.05f)
-            )
-        )
-        val glassBorder = Brush.linearGradient(
-            colors = listOf(
-                (if (isDark) Color.White else Color.Black).copy(alpha = 0.50f),
-                (if (isDark) Color.White else Color.Black).copy(alpha = 0.20f)
-            )
-        )
-
-        Box(
+        // Cupertino Large Title with Support Heart Icon
+        Row(
             modifier = Modifier
-                .size(120.dp)
-                .clip(CircleShape)
-                .background(glassBg)
-                .border(width = 1.dp, brush = glassBorder, shape = CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = null,
-                tint = if (isDark) Color.White else Color.Black,
-                modifier = Modifier.size(48.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Text(
-            text = "Your ColAI is Empty",
-            style = androidx.compose.ui.text.TextStyle(
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.8).sp
-            ),
-            color = if (isDark) Color.White else Color.Black,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = "Add your favorite AI services once and access them across all your accounts.",
-            style = androidx.compose.ui.text.TextStyle(
-                fontSize = 15.sp,
-                lineHeight = 21.sp
-            ),
-            color = (if (isDark) Color.White else Color.Black).copy(alpha = 0.60f),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 24.dp)
-        )
-
-        Spacer(modifier = Modifier.height(48.dp))
-
-        Button(
-            onClick = {
-                haptics.impactLight()
-                onGetStarted()
-            },
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = CupertinoActiveBlue),
-            contentPadding = PaddingValues(horizontal = 32.dp, vertical = 14.dp)
+                .fillMaxWidth()
+                .padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Get Started",
+                text = "ColAI",
                 style = androidx.compose.ui.text.TextStyle(
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-1.0).sp
                 ),
-                color = Color.White
+                color = if (isDark) Color.White else Color.Black
             )
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            IconButton(
+                onClick = onSupportClicked,
+                modifier = Modifier.size(36.dp)
+            ) {
+                if (isSupported) {
+                    Icon(
+                        imageVector = Icons.Filled.Favorite,
+                        contentDescription = "Support ColAI",
+                        tint = Color(0xFFFF2D55),
+                        modifier = Modifier.size(24.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.FavoriteBorder,
+                        contentDescription = "Support ColAI",
+                        tint = if (isDark) Color.White.copy(alpha = 0.75f) else Color.Black.copy(alpha = 0.65f),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            val glassBg = Brush.linearGradient(
+                colors = listOf(
+                    (if (isDark) Color.White else Color.Black).copy(alpha = 0.10f),
+                    (if (isDark) Color.White else Color.Black).copy(alpha = 0.05f)
+                )
+            )
+            val glassBorder = Brush.linearGradient(
+                colors = listOf(
+                    (if (isDark) Color.White else Color.Black).copy(alpha = 0.50f),
+                    (if (isDark) Color.White else Color.Black).copy(alpha = 0.20f)
+                )
+            )
+
+            Box(
+                modifier = Modifier
+                    .size(120.dp)
+                    .clip(CircleShape)
+                    .background(glassBg)
+                    .border(width = 1.dp, brush = glassBorder, shape = CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    tint = if (isDark) Color.White else Color.Black,
+                    modifier = Modifier.size(48.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            Text(
+                text = "Your ColAI is Empty",
+                style = androidx.compose.ui.text.TextStyle(
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.8).sp
+                ),
+                color = if (isDark) Color.White else Color.Black,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Add your favorite AI services once and access them across all your accounts.",
+                style = androidx.compose.ui.text.TextStyle(
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp
+                ),
+                color = (if (isDark) Color.White else Color.Black).copy(alpha = 0.60f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 24.dp)
+            )
+
+            Spacer(modifier = Modifier.height(48.dp))
+
+            Button(
+                onClick = {
+                    haptics.impactLight()
+                    onGetStarted()
+                },
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = CupertinoActiveBlue),
+                contentPadding = PaddingValues(horizontal = 32.dp, vertical = 14.dp)
+            ) {
+                Text(
+                    text = "Get Started",
+                    style = androidx.compose.ui.text.TextStyle(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = Color.White
+                )
+            }
         }
     }
 }

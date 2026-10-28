@@ -169,21 +169,20 @@ class DefaultServicesRepository(
                 lastAccessed = System.currentTimeMillis()
             )
             sessionsToInsert.add(initialSession)
-            val isDefaultWidgetService = service.id == ID_CHATGPT
-            servicesToInsert.add(service.copy(widgetSessionId = if (isDefaultWidgetService) defaultSessionId else null))
+            servicesToInsert.add(service.copy(widgetSessionId = null))
         }
 
         // Insert services first, then sessions (foreign key constraint)
         serviceDao.insertServices(servicesToInsert)
         sessionDao.insertSessions(sessionsToInsert)
 
-        // Set default active service and widget target in preferences
+        // Set default active service and widget target in preferences (default is App Homepage)
         encryptedStorage?.let { storage ->
             if (storage.getActiveServiceId() == null) {
                 storage.setActiveServiceId(ID_CHATGPT)
                 val chatgptSession = sessionsToInsert.find { it.serviceId == ID_CHATGPT }
                 storage.setActiveSessionId(chatgptSession?.id)
-                storage.setWidgetTarget(ID_CHATGPT, chatgptSession?.id)
+                storage.setWidgetTarget(EncryptedStorage.TARGET_HOMEPAGE, null)
             }
         }
 

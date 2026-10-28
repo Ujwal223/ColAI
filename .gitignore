@@ -80,4 +80,6 @@ system/
 Documents/
 migrate_working_dir/
 *.colai
+.agents/
 scratch_backup.colai
+skills-lock.json

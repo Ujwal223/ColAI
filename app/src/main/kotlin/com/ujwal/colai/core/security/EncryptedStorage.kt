@@ -39,6 +39,8 @@ class EncryptedStorage internal constructor(
         const val KEY_WIDGET_SESSION_ID = "widget_session_id"
         const val KEY_SHARED_PERSONAL_COOKIES = "shared_personal_cookies"
 
+        const val TARGET_HOMEPAGE = "home"
+
         @Volatile
         private var instance: EncryptedStorage? = null
 
@@ -194,8 +196,8 @@ class EncryptedStorage internal constructor(
         putString(KEY_ACTIVE_SESSION_ID, sessionId)
     }
 
-    fun getWidgetServiceId(): String? {
-        return getString(KEY_WIDGET_SERVICE_ID)
+    fun getWidgetServiceId(): String {
+        return getString(KEY_WIDGET_SERVICE_ID) ?: TARGET_HOMEPAGE
     }
 
     fun setWidgetServiceId(serviceId: String?) {

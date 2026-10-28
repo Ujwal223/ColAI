@@ -114,6 +114,14 @@ class DeepLinkResolverTest {
 
     @Test
     fun testResolveUrlCustomSchemeColai() {
+        // Widget home launch
+        val widgetHome = DeepLinkResolver.resolveUrl("colai://widget/home")
+        assertTrue(widgetHome is DeepLinkTarget.Home)
+
+        // Direct home launch
+        val directHome = DeepLinkResolver.resolveUrl("colai://home")
+        assertTrue(directHome is DeepLinkTarget.Home)
+
         // Widget service launch
         val widgetService = DeepLinkResolver.resolveUrl("colai://widget/service/claude")
         assertTrue(widgetService is DeepLinkTarget.OpenService)

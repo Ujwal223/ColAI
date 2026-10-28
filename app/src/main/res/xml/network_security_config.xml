@@ -6,4 +6,10 @@
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+
+    <!-- Adsterra Rewarded Ad Slots (Used only in isolated AdsterraAdScreen container) -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">effectivecpmnetwork.com</domain>
+        <domain includeSubdomains="true">highperformanceformat.com</domain>
+    </domain-config>
 </network-security-config>

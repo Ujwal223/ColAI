@@ -31,4 +31,26 @@ class ServiceWidgetProviderTest {
         assertEquals("ChatGPT", service.name)
         assertEquals("session_1", service.widgetSessionId)
     }
+
+    @Test
+    fun testDarkModeLogoInversionCondition() {
+        fun shouldInvertLogo(serviceId: String, isDark: Boolean): Boolean {
+            return isDark && (serviceId.equals("chatgpt", ignoreCase = true) || serviceId.equals("grok", ignoreCase = true))
+        }
+
+        // Dark mode should invert ChatGPT and Grok
+        org.junit.Assert.assertTrue(shouldInvertLogo("chatgpt", true))
+        org.junit.Assert.assertTrue(shouldInvertLogo("ChatGPT", true))
+        org.junit.Assert.assertTrue(shouldInvertLogo("grok", true))
+        org.junit.Assert.assertTrue(shouldInvertLogo("Grok", true))
+
+        // Light mode should NOT invert ChatGPT or Grok
+        org.junit.Assert.assertFalse(shouldInvertLogo("chatgpt", false))
+        org.junit.Assert.assertFalse(shouldInvertLogo("grok", false))
+
+        // Other providers should NOT invert in dark mode
+        org.junit.Assert.assertFalse(shouldInvertLogo("claude", true))
+        org.junit.Assert.assertFalse(shouldInvertLogo("gemini", true))
+        org.junit.Assert.assertFalse(shouldInvertLogo("deepseek", true))
+    }
 }

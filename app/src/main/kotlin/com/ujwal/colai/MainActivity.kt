@@ -48,6 +48,8 @@ import com.ujwal.colai.feature.home.HomeScreen
 import com.ujwal.colai.feature.home.HomeViewModel
 import com.ujwal.colai.feature.notifications.NotificationSettingsScreen
 import com.ujwal.colai.feature.onboarding.OnboardingScreen
+import com.ujwal.colai.feature.widget.ServiceWidgetMediumProvider
+import com.ujwal.colai.feature.widget.ServiceWidgetProvider
 import com.ujwal.colai.feature.onboarding.SetupScreen
 import com.ujwal.colai.feature.sessions.SessionsManagementScreen
 import com.ujwal.colai.feature.settings.SessionLocksScreen
@@ -78,6 +80,7 @@ sealed interface AppScreen {
     data object SessionsManagement : AppScreen
     data object NotificationSettings : AppScreen
     data object About : AppScreen
+    data object AdsterraAd : AppScreen
     data class Web(val serviceId: String, val sessionId: String?) : AppScreen
 }
 
@@ -127,6 +130,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        // Prewarm isolated WebView for voluntary ad viewing
+        com.ujwal.colai.feature.ad.AdPreloader.prewarm(this)
 
         // Register GeckoView prompt & permission handlers to Activity Result Launchers
         GeckoPromptDelegateRegistry.register(
@@ -179,6 +185,7 @@ class MainActivity : ComponentActivity() {
 
             ColAITheme(darkTheme = isDark, contrastLevel = currentContrastLevel) {
                 var currentScreen by remember { mutableStateOf<AppScreen>(initialScreen) }
+                var adReturnScreen by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
                 var pendingSessionToUnlock by remember { mutableStateOf<Pair<AIService, Session?>?>(null) }
                 var pendingSharePayloadForUnlock by remember { mutableStateOf<SharedPayload?>(null) }
                 var sessionToResetWithRecovery by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -190,6 +197,9 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(pendingDeepLink) {
                     val target = pendingDeepLink ?: return@LaunchedEffect
                     when (target) {
+                        is DeepLinkTarget.Home -> {
+                            currentScreen = AppScreen.Home
+                        }
                         is DeepLinkTarget.OpenService -> {
                             storage.setOnboardingCompleted(true)
                             val serviceId = target.serviceId
@@ -224,33 +234,37 @@ class MainActivity : ComponentActivity() {
                         }
                         is DeepLinkTarget.Voice -> {
                             storage.setOnboardingCompleted(true)
-                            val serviceId = target.serviceId ?: storage.getWidgetServiceId() ?: storage.getActiveServiceId() ?: "chatgpt"
-                            storage.setActiveServiceId(serviceId)
-
-                            val targetService = database.serviceDao().getServiceByIdSync(serviceId)
-                                ?: allServices.find { it.id == serviceId }
-                            val targetSessionId = target.sessionId
-                                ?: (if (serviceId == storage.getWidgetServiceId()) storage.getWidgetSessionId() else null)
-                                ?: targetService?.widgetSessionId
-                                ?: database.sessionDao().getDefaultSessionForService(serviceId)?.id
-                                ?: database.sessionDao().getSessionsForServiceList(serviceId).firstOrNull()?.id
-
-                            if (targetSessionId != null) {
-                                storage.setActiveSessionId(targetSessionId)
-                            }
-
-                            if (targetSessionId != null && storage.isSessionPinLocked(targetSessionId)) {
-                                if (targetService != null) {
-                                    val session = database.sessionDao().getSessionByIdSync(targetSessionId)
-                                    pendingSessionToUnlock = Pair(targetService, session)
-                                }
+                            val serviceId = target.serviceId ?: storage.getWidgetServiceId()
+                            if (serviceId == "home" || serviceId.isNullOrBlank()) {
+                                currentScreen = AppScreen.Home
                             } else {
-                                webSessionViewModel.initialize(
-                                    serviceId = serviceId,
-                                    sessionId = targetSessionId,
-                                    initialAction = "mic"
-                                )
-                                currentScreen = AppScreen.Web(serviceId, targetSessionId)
+                                storage.setActiveServiceId(serviceId)
+
+                                val targetService = database.serviceDao().getServiceByIdSync(serviceId)
+                                    ?: allServices.find { it.id == serviceId }
+                                val targetSessionId = target.sessionId
+                                    ?: (if (serviceId == storage.getWidgetServiceId()) storage.getWidgetSessionId() else null)
+                                    ?: targetService?.widgetSessionId
+                                    ?: database.sessionDao().getDefaultSessionForService(serviceId)?.id
+                                    ?: database.sessionDao().getSessionsForServiceList(serviceId).firstOrNull()?.id
+
+                                if (targetSessionId != null) {
+                                    storage.setActiveSessionId(targetSessionId)
+                                }
+
+                                if (targetSessionId != null && storage.isSessionPinLocked(targetSessionId)) {
+                                    if (targetService != null) {
+                                        val session = database.sessionDao().getSessionByIdSync(targetSessionId)
+                                        pendingSessionToUnlock = Pair(targetService, session)
+                                    }
+                                } else {
+                                    webSessionViewModel.initialize(
+                                        serviceId = serviceId,
+                                        sessionId = targetSessionId,
+                                        initialAction = "mic"
+                                    )
+                                    currentScreen = AppScreen.Web(serviceId, targetSessionId)
+                                }
                             }
                         }
                         is DeepLinkTarget.Search -> {
@@ -312,6 +326,10 @@ class MainActivity : ComponentActivity() {
                                 onOpenSettings = {
                                     currentScreen = AppScreen.Settings
                                 },
+                                onWatchAd = {
+                                    adReturnScreen = AppScreen.Home
+                                    currentScreen = AppScreen.AdsterraAd
+                                },
                                 onToggleTheme = {
                                     val effectiveDark = when (currentThemeMode) {
                                         "dark" -> true
@@ -321,6 +339,8 @@ class MainActivity : ComponentActivity() {
                                     val next = if (effectiveDark) "light" else "dark"
                                     currentThemeMode = next
                                     storage.setThemeMode(next)
+                                    ServiceWidgetProvider.updateAll(this@MainActivity)
+                                    ServiceWidgetMediumProvider.updateAll(this@MainActivity)
                                 },
                                 isDarkTheme = isDark
                             )
@@ -361,8 +381,14 @@ class MainActivity : ComponentActivity() {
                                 onOpenAbout = {
                                     currentScreen = AppScreen.About
                                 },
+                                onWatchAd = {
+                                    adReturnScreen = AppScreen.Settings
+                                    currentScreen = AppScreen.AdsterraAd
+                                },
                                 onThemeChanged = { newMode ->
                                     currentThemeMode = newMode
+                                    ServiceWidgetProvider.updateAll(this@MainActivity)
+                                    ServiceWidgetMediumProvider.updateAll(this@MainActivity)
                                 },
                                 onContrastChanged = { newContrast ->
                                     currentContrastLevel = newContrast
@@ -400,6 +426,18 @@ class MainActivity : ComponentActivity() {
                             AboutScreen(
                                 onNavigateBack = { currentScreen = AppScreen.Settings },
                                 isDarkTheme = isDark
+                            )
+                        }
+
+                        is AppScreen.AdsterraAd -> {
+                            BackHandler { currentScreen = adReturnScreen }
+                            com.ujwal.colai.feature.ad.AdsterraAdScreen(
+                                sessionType = "voluntary",
+                                onRewardClaimed = {
+                                    com.ujwal.colai.core.support.SupportStateManager.setSupported(true)
+                                    currentScreen = adReturnScreen
+                                },
+                                onCancel = { currentScreen = adReturnScreen }
                             )
                         }
 
@@ -598,6 +636,16 @@ class MainActivity : ComponentActivity() {
 
             }
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        com.ujwal.colai.core.support.SupportStateManager.onAppPaused()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        com.ujwal.colai.core.support.SupportStateManager.onAppResumed()
     }
 
     override fun onDestroy() {

@@ -164,7 +164,7 @@
         <!-- Home Screen Widget Receiver (Medium) -->
         <receiver
             android:name="com.ujwal.colai.feature.widget.ServiceWidgetMediumProvider"
-            android:label="ColAI Widget"
+            android:label="ColAI Quick Access"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

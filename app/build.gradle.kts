@@ -1,3 +1,4 @@
+import java.util.Properties
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
@@ -46,8 +47,7 @@ abstract class StripGeckoWebAuthn : TransformAction<TransformParameters.None> {
             return
         }
         val drop = setOf(
-            "org/mozilla/geckoview/WebAuthnTokenManager.class",
-            "org/mozilla/gecko/util/WebAuthnUtils.class"
+            "org/mozilla/geckoview/WebAuthnTokenManager.class"
         )
         val target = outputs.file(input.name)
         ZipFile(input).use { aar ->
@@ -84,8 +84,8 @@ android {
         applicationId = "com.ujwal.colai"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "2.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -103,21 +103,41 @@ android {
     }
 
     signingConfigs {
-        val keystoreFile = file("release-keystore.jks")
+        val localProps = Properties()
+        val localPropertiesFile = rootProject.file("local.properties")
+        if (localPropertiesFile.exists()) {
+            localPropertiesFile.inputStream().use { stream ->
+                localProps.load(stream)
+            }
+        }
+        val customStorePath = System.getenv("KEYSTORE_FILE")?.trim()?.ifEmpty { null }
+            ?: (findProperty("KEYSTORE_FILE") as? String)?.trim()?.ifEmpty { null }
+            ?: localProps.getProperty("KEYSTORE_FILE")?.trim()?.ifEmpty { null }
+            ?: localProps.getProperty("keystore.file")?.trim()?.ifEmpty { null }
+        val keystoreFile = if (customStorePath != null) rootProject.file(customStorePath) else file("release-keystore.jks")
+
         if (keystoreFile.exists()) {
-            val sPassword = System.getenv("KEYSTORE_PASSWORD")?.trim()?.ifEmpty { null }
-                ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")?.trim()?.ifEmpty { null }
-                ?: (findProperty("KEYSTORE_PASSWORD") as? String)?.trim()?.ifEmpty { null }
+            fun clean(s: String?): String? = s?.trim()?.removeSurrounding("\"")?.removeSurrounding("'")?.trim()?.ifEmpty { null }
+
+            val sPassword = clean(System.getenv("KEYSTORE_PASSWORD"))
+                ?: clean(System.getenv("ANDROID_KEYSTORE_PASSWORD"))
+                ?: clean(findProperty("KEYSTORE_PASSWORD") as? String)
+                ?: clean(localProps.getProperty("KEYSTORE_PASSWORD"))
+                ?: clean(localProps.getProperty("keystore.password"))
                 ?: "android"
 
-            val kAlias = System.getenv("KEY_ALIAS")?.trim()?.ifEmpty { null }
-                ?: System.getenv("ANDROID_KEY_ALIAS")?.trim()?.ifEmpty { null }
-                ?: (findProperty("KEY_ALIAS") as? String)?.trim()?.ifEmpty { null }
+            val kAlias = clean(System.getenv("KEY_ALIAS"))
+                ?: clean(System.getenv("ANDROID_KEY_ALIAS"))
+                ?: clean(findProperty("KEY_ALIAS") as? String)
+                ?: clean(localProps.getProperty("KEY_ALIAS"))
+                ?: clean(localProps.getProperty("key.alias"))
                 ?: "colai"
 
-            val kPassword = System.getenv("KEY_PASSWORD")?.trim()?.ifEmpty { null }
-                ?: System.getenv("ANDROID_KEY_PASSWORD")?.trim()?.ifEmpty { null }
-                ?: (findProperty("KEY_PASSWORD") as? String)?.trim()?.ifEmpty { null }
+            val kPassword = clean(System.getenv("KEY_PASSWORD"))
+                ?: clean(System.getenv("ANDROID_KEY_PASSWORD"))
+                ?: clean(findProperty("KEY_PASSWORD") as? String)
+                ?: clean(localProps.getProperty("KEY_PASSWORD"))
+                ?: clean(localProps.getProperty("key.password"))
                 ?: sPassword
 
             create("release") {

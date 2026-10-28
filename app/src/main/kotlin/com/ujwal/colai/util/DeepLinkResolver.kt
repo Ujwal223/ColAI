@@ -7,6 +7,8 @@ import android.net.Uri
  * Resolved deep link action destination.
  */
 sealed interface DeepLinkTarget {
+    data object Home : DeepLinkTarget
+
     data class OpenService(
         val serviceId: String,
         val sessionId: String? = null,
@@ -34,6 +36,7 @@ object DeepLinkResolver {
     const val HOST_OPEN = "open"
     const val HOST_SEARCH = "search"
     const val HOST_MIC = "mic"
+    const val HOST_HOME = "home"
 
     const val ACTION_WIDGET_CLICK = "com.ujwal.colai.action.WIDGET_CLICK"
     const val ACTION_WIDGET_MIC = "com.ujwal.colai.action.WIDGET_MIC"
@@ -110,9 +113,11 @@ object DeepLinkResolver {
             val firstSegment = segments.getOrNull(0)?.lowercase()
 
             return when (firstSegment) {
+                HOST_HOME -> DeepLinkTarget.Home
                 HOST_WIDGET -> {
                     val subAction = segments.getOrNull(1)?.lowercase()
                     when (subAction) {
+                        "home" -> DeepLinkTarget.Home
                         "service" -> {
                             val serviceId = segments.getOrNull(2)
                             val sessionId = segments.getOrNull(3)
@@ -218,13 +223,14 @@ object DeepLinkResolver {
             val serviceId = intent.getStringExtra(EXTRA_SERVICE_ID)
             val sessionId = intent.getStringExtra(EXTRA_SESSION_ID)
             val extraAction = intent.getStringExtra(EXTRA_ACTION)
-            if (!serviceId.isNullOrBlank()) {
-                return DeepLinkTarget.OpenService(
-                    serviceId = serviceId,
-                    sessionId = sessionId,
-                    initialAction = extraAction
-                )
+            if (serviceId.isNullOrBlank() || serviceId == "home") {
+                return DeepLinkTarget.Home
             }
+            return DeepLinkTarget.OpenService(
+                serviceId = serviceId,
+                sessionId = sessionId,
+                initialAction = extraAction
+            )
         }
 
         // 2. Check text sharing (Intent.ACTION_SEND)

@@ -63,11 +63,12 @@ open class ServiceWidgetProvider : AppWidgetProvider() {
                         try {
                             val db = AppDatabase.getDatabase(context)
                             val storage = EncryptedStorage.getInstance(context)
-                            val widgetServiceId = storage.getWidgetServiceId() ?: storage.getActiveServiceId()
+                            val widgetServiceId = storage.getWidgetServiceId()
                             val services = db.serviceDao().getAllServicesList()
-                            val targetService = if (!widgetServiceId.isNullOrBlank()) {
+                            val isHomepage = widgetServiceId == EncryptedStorage.TARGET_HOMEPAGE || widgetServiceId.isNullOrBlank()
+                            val targetService = if (!isHomepage) {
                                 services.find { it.id == widgetServiceId }
-                            } else null ?: services.find { it.widgetSessionId != null } ?: services.firstOrNull()
+                            } else null
 
                             for (widgetId in ids) {
                                 updateAppWidget(context, appWidgetManager, widgetId, targetService)
@@ -92,20 +93,33 @@ open class ServiceWidgetProvider : AppWidgetProvider() {
             val serviceName = service?.name ?: "ColAI"
             views.setTextViewText(R.id.widget_text, "Ask $serviceName...")
 
-            // Apply cached service logo if present
+            // Apply cached service logo or bundled resource; invert OpenAI/Grok monochrome logo in dark mode
             var logoApplied = false
             if (service != null) {
                 val logoFile = LogoCacheManager(context).getCachedLogoFile(service.id)
-                if (logoFile != null && logoFile.exists()) {
+                var bitmap: Bitmap? = if (logoFile != null && logoFile.exists()) {
                     try {
-                        val bitmap = decodeScaledWidgetIcon(logoFile.absolutePath, 128)
-                        if (bitmap != null) {
-                            views.setImageViewBitmap(R.id.widget_icon, bitmap)
-                            logoApplied = true
-                        }
+                        decodeScaledWidgetIcon(logoFile.absolutePath, 128)
                     } catch (e: Throwable) {
                         Log.w(TAG, "Error decoding widget logo for ${service.id}", e)
+                        null
                     }
+                } else null
+
+                if (bitmap == null) {
+                    val defaultRes = com.ujwal.colai.core.data.DefaultServicesRepository.getDefaultIconResource(service.id)
+                    if (defaultRes != null) {
+                        try {
+                            bitmap = BitmapFactory.decodeResource(context.resources, defaultRes)
+                        } catch (_: Throwable) {}
+                    }
+                }
+
+                if (bitmap != null) {
+                    val shouldInvert = isDark && (service.id.equals("chatgpt", ignoreCase = true) || service.id.equals("grok", ignoreCase = true))
+                    val finalBitmap = if (shouldInvert) invertBitmapColors(bitmap) else bitmap
+                    views.setImageViewBitmap(R.id.widget_icon, finalBitmap)
+                    logoApplied = true
                 }
             }
 
@@ -115,14 +129,17 @@ open class ServiceWidgetProvider : AppWidgetProvider() {
 
             // Resolve effective session ID prioritizing user-selected widget target
             val storage = EncryptedStorage.getInstance(context)
+            val isTargetHomepage = service == null || service.id == EncryptedStorage.TARGET_HOMEPAGE
             val effectiveSessionId = if (service != null && service.id == storage.getWidgetServiceId()) {
                 storage.getWidgetSessionId() ?: service.widgetSessionId
             } else {
                 service?.widgetSessionId
             }
 
-            // PendingIntent for main container click -> opens THAT session of THAT AI provider
-            val targetUri = if (!effectiveSessionId.isNullOrBlank()) {
+            // PendingIntent for main container click -> opens App Homepage or that AI service session
+            val targetUri = if (isTargetHomepage) {
+                Uri.parse("colai://widget/home")
+            } else if (!effectiveSessionId.isNullOrBlank()) {
                 Uri.parse("colai://widget/service/${service?.id ?: "chatgpt"}/$effectiveSessionId")
             } else {
                 Uri.parse("colai://widget/service/${service?.id ?: "chatgpt"}")
@@ -131,8 +148,10 @@ open class ServiceWidgetProvider : AppWidgetProvider() {
             val launchIntent = Intent(context, MainActivity::class.java).apply {
                 action = ACTION_WIDGET_CLICK
                 data = targetUri
-                putExtra(EXTRA_SERVICE_ID, service?.id)
-                putExtra(EXTRA_SESSION_ID, effectiveSessionId)
+                if (!isTargetHomepage) {
+                    putExtra(EXTRA_SERVICE_ID, service?.id)
+                    putExtra(EXTRA_SESSION_ID, effectiveSessionId)
+                }
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
             val containerPendingIntent = PendingIntent.getActivity(
@@ -143,8 +162,10 @@ open class ServiceWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_container, containerPendingIntent)
 
-            // PendingIntent for textbox click -> opens session with typing status focused
-            val textUri = if (!effectiveSessionId.isNullOrBlank()) {
+            // PendingIntent for textbox click -> opens search or session with typing status focused
+            val textUri = if (isTargetHomepage) {
+                Uri.parse("colai://widget/search")
+            } else if (!effectiveSessionId.isNullOrBlank()) {
                 Uri.parse("colai://widget/input/${service?.id ?: "chatgpt"}/$effectiveSessionId")
             } else {
                 Uri.parse("colai://widget/input/${service?.id ?: "chatgpt"}")
@@ -152,9 +173,11 @@ open class ServiceWidgetProvider : AppWidgetProvider() {
             val textIntent = Intent(context, MainActivity::class.java).apply {
                 action = ACTION_WIDGET_CLICK
                 data = textUri
-                putExtra(EXTRA_ACTION, "input")
-                putExtra(EXTRA_SERVICE_ID, service?.id)
-                putExtra(EXTRA_SESSION_ID, effectiveSessionId)
+                putExtra(EXTRA_ACTION, if (isTargetHomepage) "search" else "input")
+                if (!isTargetHomepage) {
+                    putExtra(EXTRA_SERVICE_ID, service?.id)
+                    putExtra(EXTRA_SESSION_ID, effectiveSessionId)
+                }
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
             val textPendingIntent = PendingIntent.getActivity(
@@ -165,8 +188,10 @@ open class ServiceWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_text, textPendingIntent)
 
-            // PendingIntent for voice/mic action -> opens session and triggers mic
-            val micUri = if (!effectiveSessionId.isNullOrBlank()) {
+            // PendingIntent for voice/mic action -> opens mic
+            val micUri = if (isTargetHomepage) {
+                Uri.parse("colai://widget/mic")
+            } else if (!effectiveSessionId.isNullOrBlank()) {
                 Uri.parse("colai://widget/mic/${service?.id ?: "chatgpt"}/$effectiveSessionId")
             } else {
                 Uri.parse("colai://widget/mic/${service?.id ?: "chatgpt"}")
@@ -175,8 +200,10 @@ open class ServiceWidgetProvider : AppWidgetProvider() {
                 action = ACTION_WIDGET_MIC
                 data = micUri
                 putExtra(EXTRA_ACTION, "mic")
-                putExtra(EXTRA_SERVICE_ID, service?.id)
-                putExtra(EXTRA_SESSION_ID, effectiveSessionId)
+                if (!isTargetHomepage) {
+                    putExtra(EXTRA_SERVICE_ID, service?.id)
+                    putExtra(EXTRA_SESSION_ID, effectiveSessionId)
+                }
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
             val micPendingIntent = PendingIntent.getActivity(
@@ -261,6 +288,31 @@ open class ServiceWidgetProvider : AppWidgetProvider() {
                 null
             }
         }
+
+        /**
+         * Inverts bitmap RGB channels while preserving alpha transparency for dark backgrounds.
+         */
+        fun invertBitmapColors(src: Bitmap): Bitmap {
+            return try {
+                val inverted = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(inverted)
+                val paint = android.graphics.Paint()
+                val matrix = android.graphics.ColorMatrix(
+                    floatArrayOf(
+                        -1f,  0f,  0f, 0f, 255f,
+                         0f, -1f,  0f, 0f, 255f,
+                         0f,  0f, -1f, 0f, 255f,
+                         0f,  0f,  0f, 1f,   0f
+                    )
+                )
+                paint.colorFilter = android.graphics.ColorMatrixColorFilter(matrix)
+                canvas.drawBitmap(src, 0f, 0f, paint)
+                inverted
+            } catch (t: Throwable) {
+                Log.e(TAG, "Error inverting bitmap colors", t)
+                src
+            }
+        }
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -272,12 +324,13 @@ open class ServiceWidgetProvider : AppWidgetProvider() {
             try {
                 val db = AppDatabase.getDatabase(context)
                 val storage = EncryptedStorage.getInstance(context)
-                val widgetServiceId = storage.getWidgetServiceId() ?: storage.getActiveServiceId()
+                val widgetServiceId = storage.getWidgetServiceId()
                 val services = db.serviceDao().getAllServicesList()
+                val isHomepage = widgetServiceId == EncryptedStorage.TARGET_HOMEPAGE || widgetServiceId.isNullOrBlank()
 
-                val targetService = if (!widgetServiceId.isNullOrBlank()) {
+                val targetService = if (!isHomepage) {
                     services.find { it.id == widgetServiceId }
-                } else null ?: services.find { it.widgetSessionId != null } ?: services.firstOrNull()
+                } else null
 
                 for (widgetId in appWidgetIds) {
                     updateAppWidget(context, appWidgetManager, widgetId, targetService)

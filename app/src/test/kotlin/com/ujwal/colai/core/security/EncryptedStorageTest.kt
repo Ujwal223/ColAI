@@ -134,6 +134,23 @@ class EncryptedStorageTest {
     }
 
     @Test
+    fun testWidgetTargetStorage() {
+        // Default widget target should be homepage
+        assertEquals(EncryptedStorage.TARGET_HOMEPAGE, storage.getWidgetServiceId())
+        assertNull(storage.getWidgetSessionId())
+
+        // Set specific service and session
+        storage.setWidgetTarget("claude", "session-claude-1")
+        assertEquals("claude", storage.getWidgetServiceId())
+        assertEquals("session-claude-1", storage.getWidgetSessionId())
+
+        // Reset to homepage
+        storage.setWidgetTarget(EncryptedStorage.TARGET_HOMEPAGE, null)
+        assertEquals(EncryptedStorage.TARGET_HOMEPAGE, storage.getWidgetServiceId())
+        assertNull(storage.getWidgetSessionId())
+    }
+
+    @Test
     fun testSessionStatePersistence() {
         val sessionId = "session-state-1"
         assertNull(storage.getSessionState(sessionId))

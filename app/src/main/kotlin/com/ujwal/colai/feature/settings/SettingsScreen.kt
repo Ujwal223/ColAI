@@ -25,16 +25,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -105,6 +110,7 @@ fun SettingsScreen(
     onOpenSessionLocks: () -> Unit,
     onOpenNotificationsSettings: () -> Unit,
     onOpenAbout: () -> Unit,
+    onWatchAd: () -> Unit = {},
     onThemeChanged: ((String) -> Unit)? = null,
     onContrastChanged: ((String) -> Unit)? = null,
     isDarkTheme: Boolean = isSystemInDarkTheme(),
@@ -208,6 +214,13 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp)
         ) {
+            // SUPPORT COLAI DONATION BANNER (Top of Settings)
+            DonationBanner(
+                isDark = isDarkTheme,
+                onWatchAd = onWatchAd,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
             // SECTION 1: APPEARANCE
             CupertinoFormSection(
                 header = "APPEARANCE",
@@ -230,6 +243,8 @@ fun SettingsScreen(
                             val modeKey = if (checked) "dark" else "light"
                             storage.setThemeMode(modeKey)
                             onThemeChanged?.invoke(modeKey)
+                            ServiceWidgetProvider.updateAll(context)
+                            ServiceWidgetMediumProvider.updateAll(context)
                         }
                     )
                 }
@@ -415,13 +430,14 @@ fun SettingsScreen(
                 }
             }
 
-            // SECTION 4: WIDGET CONFIGURATION
-            if (services.isNotEmpty()) {
-                val widgetServiceId = storage.getWidgetServiceId()
-                val configuredService = if (!widgetServiceId.isNullOrBlank()) {
-                    services.find { it.id == widgetServiceId }
-                } else null ?: services.find { it.widgetSessionId != null } ?: services.firstOrNull()
+            // SECTION 4: WIDGET OPTIONS
+            val widgetServiceId = storage.getWidgetServiceId()
+            val isHomepage = widgetServiceId == EncryptedStorage.TARGET_HOMEPAGE || widgetServiceId.isNullOrBlank()
 
+            val displayText = if (isHomepage) {
+                "App Homepage"
+            } else {
+                val configuredService = services.find { it.id == widgetServiceId }
                 val widgetSessionId = storage.getWidgetSessionId() ?: configuredService?.widgetSessionId
                 val configuredSession = if (widgetSessionId != null) {
                     allSessions.find { it.id == widgetSessionId }
@@ -429,38 +445,38 @@ fun SettingsScreen(
                     allSessions.find { it.serviceId == configuredService?.id }
                 }
 
-                val displayText = if (configuredService != null && configuredSession != null) {
+                if (configuredService != null && configuredSession != null) {
                     "${configuredService.name} (${configuredSession.accountName})"
                 } else if (configuredService != null) {
                     "${configuredService.name} (No Sessions)"
                 } else {
-                    "None"
+                    "App Homepage"
                 }
+            }
 
-                CupertinoFormSection(
-                    header = "WIDGET CONFIGURATION",
-                    isDark = isDarkTheme
-                ) {
-                    CupertinoFormRow(
-                        prefix = {
-                            Text(
-                                text = "Widget Opens",
-                                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                                color = if (isDarkTheme) Color.White else Color.Black
-                            )
-                        },
-                        showDivider = false,
-                        onClick = {
-                            showWidgetPicker = true
-                        },
-                        isDark = isDarkTheme
-                    ) {
+            CupertinoFormSection(
+                header = "WIDGET OPTIONS",
+                isDark = isDarkTheme
+            ) {
+                CupertinoFormRow(
+                    prefix = {
                         Text(
-                            text = displayText,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                            text = "Widget Opens",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
                             color = if (isDarkTheme) Color.White else Color.Black
                         )
-                    }
+                    },
+                    showDivider = false,
+                    onClick = {
+                        showWidgetPicker = true
+                    },
+                    isDark = isDarkTheme
+                ) {
+                    Text(
+                        text = displayText,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                        color = if (isDarkTheme) Color.White else Color.Black
+                    )
                 }
             }
 
@@ -518,9 +534,6 @@ fun SettingsScreen(
                 }
             }
 
-            // SUPPORT COLAI DONATION BANNER
-            DonationBanner(isDark = isDarkTheme)
-
             Spacer(modifier = Modifier.height(48.dp).navigationBarsPadding())
         }
     }
@@ -528,6 +541,36 @@ fun SettingsScreen(
     // Cupertino Action Sheet for Widget Target Selection
     if (showWidgetPicker) {
         val pickerActions = mutableListOf<ActionSheetAction>()
+
+        // 1st option, on top, always: App Homepage (default)
+        pickerActions.add(
+            ActionSheetAction(
+                title = "App Homepage",
+                onClick = {
+                    scope.launch(Dispatchers.IO) {
+                        val allDbServices = db.serviceDao().getAllServicesList()
+                        // Clear widgetSessionId from all services in DB
+                        allDbServices.forEach { s ->
+                            if (s.widgetSessionId != null) {
+                                db.serviceDao().updateService(s.copy(widgetSessionId = null))
+                            }
+                        }
+                        storage.setWidgetTarget(EncryptedStorage.TARGET_HOMEPAGE, null)
+
+                        val freshServices = db.serviceDao().getAllServicesList()
+                        val freshSessions = db.sessionDao().getAllSessionsList()
+                        withContext(Dispatchers.Main) {
+                            services = freshServices
+                            allSessions = freshSessions
+                            showWidgetPicker = false
+                            haptics.success()
+                        }
+                        ServiceWidgetProvider.updateAll(context)
+                        ServiceWidgetMediumProvider.updateAll(context)
+                    }
+                }
+            )
+        )
 
         services.forEach { service ->
             val serviceSessions = allSessions.filter { it.serviceId == service.id }
@@ -579,8 +622,8 @@ fun SettingsScreen(
 
         CupertinoActionSheetDialog(
             onDismissRequest = { showWidgetPicker = false },
-            title = "Select Widget Target",
-            message = "Which service and account should the widget open?",
+            title = "Widget Options",
+            message = "Select what the home screen widget should open:",
             actions = pickerActions,
             isDark = isDarkTheme
         )
@@ -759,11 +802,12 @@ fun SettingsScreen(
 }
 
 /**
- * Clean iOS Liquid Glass donation banner supporting independent development.
+ * Compact Support ColAI banner with voluntary Watch Ad and Donate options.
  */
 @Composable
 fun DonationBanner(
     isDark: Boolean,
+    onWatchAd: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -775,30 +819,27 @@ fun DonationBanner(
     } else {
         if (isHighContrast) Color(0xFFF2F2F7) else Color(0xFFF9F9FB)
     }
-    val borderColor = if (isDark) Color(0x33FF2D55) else Color(0x22FF2D55)
+    val borderColor = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(cardBg)
-            .border(width = 1.dp, color = borderColor, shape = RoundedCornerShape(16.dp))
-            .padding(18.dp)
+            .border(width = 0.5.dp, color = borderColor, shape = RoundedCornerShape(14.dp))
+            .padding(14.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFFF2D55).copy(alpha = 0.15f)),
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
+                        .border(0.5.dp, if (isDark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -808,60 +849,98 @@ fun DonationBanner(
                         modifier = Modifier.size(20.dp)
                     )
                 }
-
-                Text(
-                    text = "Support ColAI",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp
-                    ),
-                    color = if (isDark) Color.White else Color.Black
-                )
-            }
-
-            Text(
-                text = "ColAI is ad free and always will be. But we need your support to continue building independent, private AI tools.",
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp
-                ),
-                color = if (isDark) Color(0xCCFFFFFF) else Color(0xCC000000)
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFFF2D55))
-                    .clickable {
-                        haptics.impactLight()
-                        val donateIntent = Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://buymemomo.com/ujwal")
-                        )
-                        context.startActivity(donateIntent)
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Favorite,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(17.dp)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Support ColAI",
+                        color = if (isDark) Color.White else Color.Black,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Donate on buymemomo.com",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        ),
-                        color = Color.White
+                        text = "100% free and open-source. Help support development voluntarily!",
+                        color = CupertinoSystemGrey,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
                     )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Watch Ad Button
+                Button(
+                    onClick = {
+                        haptics.selection()
+                        onWatchAd()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isDark) Color.White else Color.Black,
+                        contentColor = if (isDark) Color.Black else Color.White
+                    )
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = if (isDark) Color.Black else Color.White
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Watch Ad",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) Color.Black else Color.White
+                        )
+                    }
+                }
+
+                // Donate Button
+                OutlinedButton(
+                    onClick = {
+                        haptics.impactLight()
+                        com.ujwal.colai.core.support.SupportStateManager.onDonateClicked(context)
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isDark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7),
+                        contentColor = if (isDark) Color.White else Color.Black
+                    )
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Favorite,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp),
+                            tint = Color(0xFFFF2D55)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Donate",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) Color.White else Color.Black
+                        )
+                    }
                 }
             }
         }

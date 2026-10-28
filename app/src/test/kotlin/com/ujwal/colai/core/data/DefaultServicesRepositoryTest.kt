@@ -56,17 +56,15 @@ class DefaultServicesRepositoryTest {
 
         assertEquals("chatgpt", storage.getActiveServiceId())
         assertNotNull(storage.getActiveSessionId())
+        assertEquals(EncryptedStorage.TARGET_HOMEPAGE, storage.getWidgetServiceId())
 
-        // Verify every seeded session is linked to its service and set as default
+        // Verify every seeded session is linked to its service and set as default.
+        // App Homepage is the default widget target, so services start with null widgetSessionId.
         for (session in sessionDao.inserted) {
             assertTrue(session.isDefault)
             assertEquals("Personal", session.accountName)
             val parentService = serviceDao.inserted.find { it.id == session.serviceId }
-            if (parentService?.id == DefaultServicesRepository.ID_CHATGPT) {
-                assertEquals(session.id, parentService?.widgetSessionId)
-            } else {
-                assertEquals(null, parentService?.widgetSessionId)
-            }
+            assertEquals(null, parentService?.widgetSessionId)
         }
 
         // Running again when already populated should return 0
