@@ -8,7 +8,7 @@
 
 An open-source Android workspace built to run multiple independent accounts on ChatGPT, Claude, Gemini, DeepSeek, Grok, and Perplexity simultaneously without cross-account tracking or session resets.
 
-[![Get from Play](https://img.shields.io/badge/Google_Play-Pending%20Review-414141?style=for-the-badge&logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.ujwal.colai)
+<!-- [![Get from Play](https://img.shields.io/badge/Google_Play-Pending%20Review-414141?style=for-the-badge&logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.ujwal.colai) --> 
 [![License](https://img.shields.io/badge/License-Apache%202.0-24292e.svg?style=for-the-badge)](LICENSE.md)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
 [![Release](https://img.shields.io/github/v/release/Ujwal223/ColAI?style=for-the-badge&color=0969da)](https://github.com/Ujwal223/ColAI/releases)
