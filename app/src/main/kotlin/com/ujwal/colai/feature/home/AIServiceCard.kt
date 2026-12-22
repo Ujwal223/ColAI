@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,13 +17,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +77,8 @@ fun AIServiceCard(
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberHaptics()
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
     var isPressed by remember { mutableStateOf(false) }
 
     val scale by animateFloatAsState(
@@ -92,11 +101,11 @@ fun AIServiceCard(
                     },
                     onTap = {
                         haptics.selection()
-                        onTap()
+                        currentOnTap()
                     },
                     onLongPress = {
                         haptics.impactMedium()
-                        onLongPress?.invoke()
+                        currentOnLongPress?.invoke()
                     }
                 )
             },
@@ -109,17 +118,17 @@ fun AIServiceCard(
                 .fillMaxWidth(),
             contentAlignment = Alignment.Center
         ) {
+            val isHighContrast = com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast
             val containerShape = RoundedCornerShape(24.dp)
-            val glassBg = if (isDark) {
-                Color(0xFF1C1C1E).copy(alpha = 0.60f)
+            val glassBg = if (isHighContrast) {
+                com.ujwal.colai.core.ui.theme.ColAITheme.cardSurface(isDark)
+            } else if (isDark) {
+                Color(0xFF16171B).copy(alpha = 0.88f)
             } else {
-                Color(0xFFE5E5EA).copy(alpha = 0.70f)
+                Color(0xFFFBF9F4).copy(alpha = 0.88f)
             }
-            val borderGlint = if (isDark) {
-                Color(0x22FFFFFF)
-            } else {
-                Color(0x08000000)
-            }
+            val borderGlint = com.ujwal.colai.core.ui.theme.ColAITheme.cardBorderColor(isDark)
+            val borderWidth = if (isHighContrast) 1.25.dp else 0.5.dp
 
             Box(
                 modifier = Modifier
@@ -132,7 +141,7 @@ fun AIServiceCard(
                     )
                     .clip(containerShape)
                     .background(glassBg)
-                    .border(width = 0.5.dp, color = borderGlint, shape = containerShape)
+                    .border(width = borderWidth, color = borderGlint, shape = containerShape)
                     .padding(18.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -160,14 +169,14 @@ fun AIServiceCard(
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.2).sp
             ),
-            color = if (isDark) Color(0xFFFFFFFF) else Color(0xFF000000),
+            color = if (isDark) Color(0xFFF5F5F7) else Color(0xFF18181B),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
 
-        // Session Count Subtitle (if > 0, 10sp font weight 500, color #8E8E93)
+        // Session Count Subtitle (if > 0, 10sp font weight 500)
         if (sessionCount > 0) {
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -176,7 +185,7 @@ fun AIServiceCard(
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium
                 ),
-                color = Color(0xFF8E8E93),
+                color = com.ujwal.colai.core.ui.theme.ColAITheme.secondaryTextColor(isDark),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -319,13 +328,170 @@ fun ServiceIcon(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.22f))
-            .background(if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
+            .background(if (isDark) Color(0xFF23252E) else Color(0xFFEAE6DC))
             .padding(size * 0.15f),
         contentAlignment = Alignment.Center
     ) {
         ServiceCardIcon(
             service = service,
             isDark = isDark
+        )
+    }
+}
+
+/**
+ * Grid tile for AI Arena matching [AIServiceCard]'s exact squircle geometry and typography
+ * so it balances the 3-column Home grid as the final tile.
+ */
+@Composable
+fun ArenaGridCard(
+    isUnlocked: Boolean,
+    isPinLocked: Boolean = false,
+    isDark: Boolean,
+    onTap: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptics = rememberHaptics()
+    val currentOnTap by rememberUpdatedState(onTap)
+    var isPressed by remember { mutableStateOf(false) }
+
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.93f else 1.0f,
+        animationSpec = ColAISprings.Snappy,
+        label = "ArenaCardPressScale"
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .scale(scale)
+            .pointerInput(isUnlocked, isPinLocked) {
+                detectTapGestures(
+                    onPress = {
+                        isPressed = true
+                        haptics.impactLight()
+                        tryAwaitRelease()
+                        isPressed = false
+                    },
+                    onTap = {
+                        haptics.selection()
+                        currentOnTap()
+                    }
+                )
+            },
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .height(110.dp)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            val isHighContrast = com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast
+            val containerShape = RoundedCornerShape(24.dp)
+            val glassBg = if (isHighContrast) {
+                com.ujwal.colai.core.ui.theme.ColAITheme.cardSurface(isDark)
+            } else if (isDark) {
+                Color(0xFF16171B).copy(alpha = 0.88f)
+            } else {
+                Color(0xFFFBF9F4).copy(alpha = 0.88f)
+            }
+            val borderGlint = com.ujwal.colai.core.ui.theme.ColAITheme.cardBorderColor(isDark)
+            val borderWidth = if (isHighContrast) 1.25.dp else 0.5.dp
+
+            Box(
+                modifier = Modifier
+                    .size(92.dp)
+                    .shadow(
+                        elevation = 15.dp,
+                        shape = containerShape,
+                        spotColor = Color.Black.copy(alpha = 0.15f),
+                        ambientColor = Color.Black.copy(alpha = 0.10f)
+                    )
+                    .clip(containerShape)
+                    .background(glassBg)
+                    .border(width = borderWidth, color = borderGlint, shape = containerShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(18.dp)
+                        .clip(RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = com.ujwal.colai.R.drawable.ic_service_arena),
+                        contentDescription = "AI Arena",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit
+                    )
+                }
+
+                if (!isUnlocked || isPinLocked) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when {
+                                    isPinLocked -> Color(0xFF007AFF)
+                                    isDark -> Color(0xCC2C2C2E)
+                                    else -> Color(0xCCFFFFFF)
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = if (isPinLocked) "PIN Protected" else "Locked",
+                            tint = when {
+                                isPinLocked -> Color.White
+                                isDark -> Color.White.copy(alpha = 0.85f)
+                                else -> Color(0xFF1C1C1E)
+                            },
+                            modifier = Modifier.size(11.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
+            text = "AI Arena",
+            style = androidx.compose.ui.text.TextStyle(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.2).sp
+            ),
+            color = if (isDark) Color(0xFFF5F5F7) else Color(0xFF18181B),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = when {
+                isPinLocked && isUnlocked -> "PIN Protected"
+                isPinLocked -> "PIN • Locked"
+                isUnlocked -> "2h unlocked"
+                else -> "Locked"
+            },
+            style = androidx.compose.ui.text.TextStyle(
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium
+            ),
+            color = com.ujwal.colai.core.ui.theme.ColAITheme.secondaryTextColor(isDark),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }

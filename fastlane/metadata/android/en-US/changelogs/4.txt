@@ -1,0 +1,7 @@
+ColAI v3.0.0:
+• Added AI Arena Mode: Use multiple AI models side-by-side
+• Added App Lock & Biometric Support for Session Locks
+• Redesigned WebView top/bottom bars & Home controls
+• Passkey/Autofill support from your Password Manager
+• Refined "Share SSO Login" & added new AI providers
+• Android Adaptive Icon, smoother animations, performance & bug fixes

@@ -1,6 +1,7 @@
 package com.ujwal.colai.core.ui.theme
 
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -82,5 +83,14 @@ class ShapesTest {
         val light = LightGlassColors
         assertNotNull(light.specularBorderBrush)
         assertEquals(GlassLightSurface, light.surface)
+    }
+
+    @Test
+    fun testArenaAlignedThemePaletteColors() {
+        assertEquals(Color(0xFFF4F1EA), LuminousMist)
+        assertEquals(Color(0xFF111215), PitchBlack)
+        assertEquals(Color(0xFF16171B), DarkSurface)
+        assertEquals(ColAILightColorScheme.background, LuminousMist)
+        assertEquals(ColAIDarkColorScheme.background, PitchBlack)
     }
 }

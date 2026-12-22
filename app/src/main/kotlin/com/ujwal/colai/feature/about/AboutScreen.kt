@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +32,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,13 +55,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ujwal.colai.BuildConfig
 import com.ujwal.colai.R
+import com.ujwal.colai.core.security.EncryptedStorage
 import com.ujwal.colai.core.ui.components.CupertinoActiveBlue
+import com.ujwal.colai.core.ui.components.CupertinoAlertDialog
 import com.ujwal.colai.core.ui.components.CupertinoDarkBg
 import com.ujwal.colai.core.ui.components.CupertinoFormRow
 import com.ujwal.colai.core.ui.components.CupertinoFormSection
 import com.ujwal.colai.core.ui.components.CupertinoLightBg
 import com.ujwal.colai.core.ui.components.CupertinoNavigationBar
+import com.ujwal.colai.core.ui.components.CupertinoSwitch
 import com.ujwal.colai.core.ui.components.CupertinoSystemGrey
+import com.ujwal.colai.core.ui.theme.ColAITheme
 import com.ujwal.colai.core.ui.theme.LocalContrastLevel
 import com.ujwal.colai.util.rememberHaptics
 
@@ -71,18 +80,20 @@ import com.ujwal.colai.util.rememberHaptics
 @Composable
 fun AboutScreen(
     onNavigateBack: () -> Unit,
+    onStartOnboarding: () -> Unit,
     isDarkTheme: Boolean = isSystemInDarkTheme(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
-    val isHighContrast = LocalContrastLevel.current == "high"
+    val storage = remember { EncryptedStorage.getInstance(context) }
 
-    val scaffoldBg = if (isDarkTheme) {
-        if (isHighContrast) Color.Black else CupertinoDarkBg
-    } else {
-        if (isHighContrast) Color.White else CupertinoLightBg
-    }
+    var versionTapCount by remember { mutableIntStateOf(0) }
+    var showDeveloperMenu by remember { mutableStateOf(false) }
+    var arenaLiveViewEnabled by remember { mutableStateOf(storage.isArenaLiveViewEnabled()) }
+
+    val scaffoldBg = ColAITheme.screenBackground(isDarkTheme)
+    val mutedTextColor = ColAITheme.secondaryTextColor(isDarkTheme)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -141,7 +152,21 @@ fun AboutScreen(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium
                 ),
-                color = CupertinoSystemGrey
+                color = mutedTextColor,
+                modifier = Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    val nextCount = versionTapCount + 1
+                    if (nextCount >= 16) {
+                        versionTapCount = 0
+                        haptics.impactMedium()
+                        arenaLiveViewEnabled = storage.isArenaLiveViewEnabled()
+                        showDeveloperMenu = true
+                    } else {
+                        versionTapCount = nextCount
+                    }
+                }
             )
 
             Spacer(modifier = Modifier.height(28.dp))
@@ -180,6 +205,7 @@ fun AboutScreen(
                             color = if (isDarkTheme) Color.White else Color.Black
                         )
                     },
+                    showDivider = false,
                     isDark = isDarkTheme
                 ) {
                     Text(
@@ -188,28 +214,7 @@ fun AboutScreen(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Normal
                         ),
-                        color = CupertinoSystemGrey
-                    )
-                }
-
-                CupertinoFormRow(
-                    prefix = {
-                        Text(
-                            text = "Ad-Free",
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
-                            color = if (isDarkTheme) Color.White else Color.Black
-                        )
-                    },
-                    showDivider = false,
-                    isDark = isDarkTheme
-                ) {
-                    Text(
-                        text = "Zero Ads, Zero Trackers",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Normal
-                        ),
-                        color = CupertinoSystemGrey
+                        color = mutedTextColor
                     )
                 }
             }
@@ -332,6 +337,86 @@ fun AboutScreen(
 
             Spacer(modifier = Modifier.height(36.dp).navigationBarsPadding())
         }
+    }
+
+    if (showDeveloperMenu) {
+        CupertinoAlertDialog(
+            onDismissRequest = { showDeveloperMenu = false },
+            title = "Developer Menu",
+            message = "Internal diagnostic controls (off by default in release builds).",
+            confirmTitle = "Done",
+            onConfirm = { showDeveloperMenu = false },
+            isDark = isDarkTheme,
+            content = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Arena Live View",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = if (isDarkTheme) Color.White else Color.Black
+                        )
+                        Text(
+                            text = "Show live WebView inspection inside AI Arena",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                            color = mutedTextColor
+                        )
+                    }
+                    CupertinoSwitch(
+                        checked = arenaLiveViewEnabled,
+                        onCheckedChange = { enabled ->
+                            arenaLiveViewEnabled = enabled
+                            storage.setArenaLiveViewEnabled(enabled)
+                        }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            showDeveloperMenu = false
+                            onStartOnboarding()
+                        }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Start Onboarding",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = CupertinoActiveBlue
+                        )
+                        Text(
+                            text = "Replay the welcome and setup guide",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                            color = mutedTextColor
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = CupertinoActiveBlue,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        )
     }
 }
 

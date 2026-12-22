@@ -98,12 +98,8 @@ fun SessionsManagementScreen(
     var sessionForPin by remember { mutableStateOf<Session?>(null) }
     var showDeleteAllDialog by remember { mutableStateOf(false) }
 
-    val isHighContrast = com.ujwal.colai.core.ui.theme.LocalContrastLevel.current == "high"
-    val scaffoldBg = if (isDarkTheme) {
-        if (isHighContrast) Color.Black else CupertinoDarkBg
-    } else {
-        if (isHighContrast) Color.White else CupertinoLightBg
-    }
+    val scaffoldBg = com.ujwal.colai.core.ui.theme.ColAITheme.screenBackground(isDarkTheme)
+    val mutedColor = com.ujwal.colai.core.ui.theme.ColAITheme.secondaryTextColor(isDarkTheme)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -192,7 +188,7 @@ fun SessionsManagementScreen(
                                             Text(
                                                 text = "Last used: ${formatLastUsed(session.lastAccessed)}",
                                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                                color = CupertinoSystemGrey
+                                                color = mutedColor
                                             )
                                         }
                                     }

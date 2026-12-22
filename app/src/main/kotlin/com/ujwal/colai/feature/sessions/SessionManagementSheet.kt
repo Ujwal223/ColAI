@@ -97,6 +97,7 @@ fun SessionManagementSheet(
     var renameInputText by remember { mutableStateOf("") }
     var sessionForPin by remember { mutableStateOf<Session?>(null) }
     var sessionToUnlock by remember { mutableStateOf<Session?>(null) }
+    var sessionToResetWithRecovery by remember { mutableStateOf<Session?>(null) }
 
     LaunchedEffect(service.id) {
         viewModel.loadSessionsForService(service.id)
@@ -520,7 +521,27 @@ fun SessionManagementSheet(
             sessionName = targetSession.accountName,
             onDismissRequest = { sessionToUnlock = null },
             onVerifyPin = { pin -> storage.verifySessionPin(targetSession.id, pin) },
+            onForgotPin = if (storage.hasMasterRecoveryKey()) {
+                { sessionToResetWithRecovery = targetSession }
+            } else null,
             onSuccess = {
+                sessionToUnlock = null
+                viewModel.switchActiveSession(service.id, targetSession.id)
+                onSessionSelected(targetSession)
+                onDismissRequest()
+            },
+            isDark = true
+        )
+    }
+
+    sessionToResetWithRecovery?.let { targetSession ->
+        com.ujwal.colai.core.ui.components.CupertinoResetWithRecoveryKeyDialog(
+            sessionName = targetSession.accountName,
+            onDismissRequest = { sessionToResetWithRecovery = null },
+            onVerifyRecoveryKey = { key -> storage.verifyMasterRecoveryKey(key) },
+            onRecoverySuccess = {
+                storage.removeSessionPin(targetSession.id)
+                sessionToResetWithRecovery = null
                 sessionToUnlock = null
                 viewModel.switchActiveSession(service.id, targetSession.id)
                 onSessionSelected(targetSession)

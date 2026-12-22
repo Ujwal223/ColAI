@@ -2,6 +2,7 @@ package com.ujwal.colai.feature.webview
 
 import android.content.Context
 import android.util.Log
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +42,7 @@ fun GeckoViewContainer(
     session: GeckoSession?,
     modifier: Modifier = Modifier,
     coverColor: Color = MaterialTheme.colorScheme.background,
+    coverUntilFirstPaint: Boolean = false,
     onViewCreated: ((GeckoView) -> Unit)? = null
 ) {
     val context = LocalContext.current
@@ -104,7 +106,7 @@ fun GeckoViewContainer(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                createGeckoView(ctx, coverColor).also { view ->
+                createGeckoView(ctx, coverColor, coverUntilFirstPaint).also { view ->
                     geckoViewRef.view = view
                     onViewCreated?.invoke(view)
                     if (session != null) {
@@ -136,10 +138,21 @@ fun GeckoViewContainer(
 /**
  * Creates and pre-configures a [GeckoView] instance.
  */
-private fun createGeckoView(context: Context, coverColor: Color): GeckoView {
+private fun createGeckoView(
+    context: Context,
+    coverColor: Color,
+    coverUntilFirstPaint: Boolean
+): GeckoView {
     return GeckoView(context).apply {
-        // Prevent jarring white flash before first paint
-        coverUntilFirstPaint(coverColor.toArgb())
+        isFocusable = true
+        isFocusableInTouchMode = true
+        setAutofillEnabled(true)
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
+        // Preserve GeckoView.init()'s non-matching StateListDrawable so FrameLayout never draws
+        // an opaque background over the SurfaceView hole.
+        if (coverUntilFirstPaint) {
+            coverUntilFirstPaint(coverColor.toArgb())
+        }
     }
 }
 

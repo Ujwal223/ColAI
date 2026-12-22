@@ -7,42 +7,75 @@ import android.net.Uri
  *
  * Provides latest stable Firefox for Android (rv:135.0) and Desktop strings
  * matching the underlying Mozilla GeckoView engine to guarantee seamless compatibility
- * with AI service providers (ChatGPT, Claude, Google Gemini, DeepSeek, Grok, Perplexity)
+ * with AI service providers (ChatGPT, Claude, Google Gemini, DeepSeek, Grok, Perplexity, Meta AI, Proton Lumo)
  * and unblock Google OAuth/SSO flows without triggering "This browser or app may not be secure".
  */
 object UserAgentGenerator {
 
     /**
-     * Firefox on Android 15 (Mobile) - Latest Stable User-Agent.
-     * Matches the underlying GeckoView/Gecko engine and Android OS,
-     * ensuring Google OAuth/SSO flows succeed without "This browser or app may not be secure" errors.
+     * Firefox on Android (Mobile) matching the installed GeckoView 162 engine.
+     * Used on Google OAuth/Sign-In and Google AI endpoints so User-Agent matches
+     * GeckoView's JS engine and platform signals without spoofing mismatches.
      */
     const val FIREFOX_MOBILE_DEFAULT: String =
-        "Mozilla/5.0 (Android 15; Mobile; rv:135.0) Gecko/135.0 Firefox/135.0"
+        "Mozilla/5.0 (Android 10; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0"
 
     /**
      * Firefox on Windows (Desktop) - Latest Stable User-Agent for desktop mode.
      */
     const val FIREFOX_DESKTOP_DEFAULT: String =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:135.0) Gecko/20100101 Firefox/135.0"
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0"
 
     /**
-     * Apple Safari on iOS 18.3 (iPhone) maintained for legacy references.
+     * Firefox on iOS (iPhone) — default mobile User-Agent used for non-Google AI provider sessions.
+     */
+    const val FIREFOX_IOS_DEFAULT: String =
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/144.1 Mobile/15E148 Safari/604.1"
+
+    /**
+     * Apple Safari on iOS 18.5 (iPhone) — retained for AI Arena sessions.
      */
     const val APPLE_SAFARI_MOBILE_DEFAULT: String =
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1"
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
 
     /**
-     * Apple Safari on macOS maintained for legacy references.
+     * Apple Safari on macOS maintained for desktop Safari references.
      */
     const val APPLE_SAFARI_DESKTOP_DEFAULT: String =
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15"
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15"
 
     /**
-     * Specific User-Agent optimized for Google OAuth login endpoints and Gemini.
-     * Uses Firefox on Android matching GeckoView to ensure seamless Google Sign-In.
+     * User-Agent used for Google OAuth login endpoints and Gemini.
+     * Matches the underlying GeckoView 162 engine so Google Sign-In does not detect UA spoofing.
      */
     const val GOOGLE_AUTH_USER_AGENT: String = FIREFOX_MOBILE_DEFAULT
+
+    private val GOOGLE_AUTH_HOSTS = listOf(
+        "accounts.google.com",
+        "accounts.youtube.com",
+        "myaccount.google.com",
+        "oauth2.googleapis.com",
+        "gemini.google.com",
+        "bard.google.com"
+    )
+
+    fun isGoogleAuthUrl(url: String?): Boolean {
+        val host = extractHost(url)
+        return host.isNotEmpty() && GOOGLE_AUTH_HOSTS.any { host == it || host.endsWith(".$it") }
+    }
+
+    private fun extractHost(url: String?): String {
+        if (url.isNullOrBlank()) return ""
+        return (try {
+            java.net.URI(url).host?.lowercase()
+        } catch (_: Exception) {
+            null
+        } ?: try {
+            Uri.parse(url)?.host?.lowercase()
+        } catch (_: Exception) {
+            null
+        }).orEmpty()
+    }
 
     /**
      * Generates the optimal User-Agent string for the given target URL and mode.
@@ -57,35 +90,14 @@ object UserAgentGenerator {
         }
 
         if (url.isNullOrBlank()) {
-            return FIREFOX_MOBILE_DEFAULT
+            return FIREFOX_IOS_DEFAULT
         }
 
-        val host = try {
-            java.net.URI(url).host?.lowercase()
-        } catch (_: Exception) {
-            null
-        } ?: try {
-            Uri.parse(url)?.host?.lowercase()
-        } catch (_: Exception) {
-            null
-        } ?: ""
-
-        return when {
-            // Google Accounts / OAuth & Gemini
-            host.contains("accounts.google.com") || host.contains("gemini.google.com") -> GOOGLE_AUTH_USER_AGENT
-            // OpenAI / ChatGPT
-            host.contains("chatgpt.com") || host.contains("openai.com") -> FIREFOX_MOBILE_DEFAULT
-            // Anthropic Claude
-            host.contains("claude.ai") || host.contains("anthropic.com") -> FIREFOX_MOBILE_DEFAULT
-            // DeepSeek
-            host.contains("deepseek.com") -> FIREFOX_MOBILE_DEFAULT
-            // X / Grok
-            host.contains("grok.com") || host.contains("x.ai") -> FIREFOX_MOBILE_DEFAULT
-            // Perplexity AI
-            host.contains("perplexity.ai") -> FIREFOX_MOBILE_DEFAULT
-            // Default fallback
-            else -> FIREFOX_MOBILE_DEFAULT
+        if (isGoogleAuthUrl(url)) {
+            return GOOGLE_AUTH_USER_AGENT
         }
+
+        return FIREFOX_IOS_DEFAULT
     }
 
     /**

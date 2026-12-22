@@ -25,9 +25,10 @@ class EncryptedStorage internal constructor(
 
         // Common Keys
         const val KEY_THEME_MODE = "theme_mode" // "light", "dark", "system"
-        const val KEY_CONTRAST_LEVEL = "contrast_level" // "standard", "high"
+        const val KEY_CONTRAST_LEVEL = "contrast_level" // "relaxed", "high"
         const val KEY_ENABLE_SSO = "enable_sso"
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
+        const val KEY_OPEN_LINKS_PROMPT_SEEN = "open_links_prompt_seen"
         const val KEY_ACTIVE_SERVICE_ID = "active_service_id"
         const val KEY_ACTIVE_SESSION_ID = "active_session_id"
         const val KEY_USER_AGENT_OVERRIDE = "user_agent_override"
@@ -35,9 +36,22 @@ class EncryptedStorage internal constructor(
         const val KEY_DO_NOT_TRACK = "do_not_track"
         const val KEY_CONTENT_BLOCKING = "content_blocking_enabled"
         const val KEY_MASTER_RECOVERY_KEY = "master_recovery_key"
+        const val KEY_BIOMETRIC_UNLOCK_ENABLED = "biometric_unlock_enabled"
+        const val KEY_APP_LOCK_PIN = "app_lock_pin"
+        const val KEY_APP_LOCK_TIMEOUT_MS = "app_lock_timeout_ms"
+        const val KEY_ARENA_LOCK_PIN = "arena_lock_pin"
+        const val KEY_ARENA_LIVE_VIEW_ENABLED = "arena_live_view_enabled"
         const val KEY_WIDGET_SERVICE_ID = "widget_service_id"
         const val KEY_WIDGET_SESSION_ID = "widget_session_id"
         const val KEY_SHARED_PERSONAL_COOKIES = "shared_personal_cookies"
+        const val KEY_SHARED_CONTAINER_SESSIONS = "shared_container_session_ids"
+        const val SHARED_PERSONAL_CONTAINER_ID = "shared_personal_container"
+        const val KEY_ARENA_UNLOCK_EXPIRES_AT = "arena_unlock_expires_at"
+
+        const val ARENA_PASS_DURATION_MS = 2L * 60L * 60L * 1000L // 2 hours
+        const val APP_LOCK_TIMEOUT_IMMEDIATE_MS = 0L
+        const val APP_LOCK_TIMEOUT_1M_MS = 60_000L
+        const val APP_LOCK_TIMEOUT_5M_MS = 300_000L
 
         const val TARGET_HOMEPAGE = "home"
 
@@ -157,7 +171,9 @@ class EncryptedStorage internal constructor(
     }
 
     fun getContrastLevel(): String {
-        return getString(KEY_CONTRAST_LEVEL, "standard") ?: "standard"
+        val raw = getString(KEY_CONTRAST_LEVEL, "relaxed") ?: "relaxed"
+        // Normalize legacy "standard" value so Settings segmented control always matches "relaxed" or "high".
+        return if (raw == "high") "high" else "relaxed"
     }
 
     fun setContrastLevel(level: String) {
@@ -178,6 +194,14 @@ class EncryptedStorage internal constructor(
 
     fun setOnboardingCompleted(completed: Boolean) {
         putBoolean(KEY_ONBOARDING_COMPLETED, completed)
+    }
+
+    fun hasSeenOpenLinksPrompt(): Boolean {
+        return getBoolean(KEY_OPEN_LINKS_PROMPT_SEEN, false)
+    }
+
+    fun setOpenLinksPromptSeen(seen: Boolean) {
+        putBoolean(KEY_OPEN_LINKS_PROMPT_SEEN, seen)
     }
 
     fun getActiveServiceId(): String? {
@@ -246,7 +270,53 @@ class EncryptedStorage internal constructor(
     }
 
     fun setSharedPersonalCookiesEnabled(enabled: Boolean) {
-        putBoolean(KEY_SHARED_PERSONAL_COOKIES, enabled)
+        prefs.edit().putBoolean(KEY_SHARED_PERSONAL_COOKIES, enabled).commit()
+    }
+
+    fun hasSharedContainerSessionIds(): Boolean {
+        return prefs.contains(KEY_SHARED_CONTAINER_SESSIONS)
+    }
+
+    fun getSharedContainerSessionIds(): Set<String> {
+        val raw = prefs.getString(KEY_SHARED_CONTAINER_SESSIONS, null) ?: return emptySet()
+        return raw.split(',').asSequence().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun markSessionUsingSharedContainer(sessionId: String) {
+        if (sessionId.isBlank()) return
+        val updated = getSharedContainerSessionIds().toMutableSet()
+        if (updated.add(sessionId)) {
+            prefs.edit().putString(KEY_SHARED_CONTAINER_SESSIONS, updated.joinToString(",")).commit()
+        } else if (!hasSharedContainerSessionIds()) {
+            prefs.edit().putString(KEY_SHARED_CONTAINER_SESSIONS, updated.joinToString(",")).commit()
+        }
+    }
+
+    fun unmarkSessionUsingSharedContainer(sessionId: String) {
+        if (sessionId.isBlank() || !hasSharedContainerSessionIds()) return
+        val updated = getSharedContainerSessionIds().toMutableSet()
+        if (updated.remove(sessionId)) {
+            prefs.edit().putString(KEY_SHARED_CONTAINER_SESSIONS, updated.joinToString(",")).commit()
+        }
+    }
+
+    /**
+     * Resolves the GeckoView container contextId for [session].
+     *
+     * Default sessions opened while sharing is ON remain sticky on [SHARED_PERSONAL_CONTAINER_ID]
+     * even after sharing is turned OFF so already-logged-in providers stay signed in, while
+     * remaining or newly opened providers receive their own isolated [session.id] container.
+     */
+    fun resolveEffectiveContextId(session: com.ujwal.colai.core.model.Session): String {
+        if (!session.isDefault) return session.id
+        if (session.serviceId.equals("gemini", ignoreCase = true)) {
+            return SHARED_PERSONAL_CONTAINER_ID
+        }
+        return if (isSharedPersonalCookiesEnabled() || session.id in getSharedContainerSessionIds()) {
+            SHARED_PERSONAL_CONTAINER_ID
+        } else {
+            session.id
+        }
     }
 
     /**
@@ -276,10 +346,83 @@ class EncryptedStorage internal constructor(
 
     fun verifySessionPin(sessionId: String, inputPin: String): Boolean {
         val pin = getSessionPin(sessionId) ?: return true
-        return java.security.MessageDigest.isEqual(
-            pin.toByteArray(Charsets.UTF_8),
-            inputPin.trim().toByteArray(Charsets.UTF_8)
-        )
+        return verifySecretConstantTime(pin, inputPin)
+    }
+
+    // --- Biometric Unlock, App Lock, and AI Arena Lock ---
+
+    fun isBiometricUnlockEnabled(): Boolean {
+        return getBoolean(KEY_BIOMETRIC_UNLOCK_ENABLED, false)
+    }
+
+    fun setBiometricUnlockEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_BIOMETRIC_UNLOCK_ENABLED, enabled).commit()
+    }
+
+    fun setAppLockPin(pin: String?) {
+        if (pin.isNullOrBlank()) {
+            prefs.edit().remove(KEY_APP_LOCK_PIN).commit()
+        } else {
+            prefs.edit().putString(KEY_APP_LOCK_PIN, pin.trim()).commit()
+        }
+    }
+
+    fun removeAppLockPin() {
+        setAppLockPin(null)
+    }
+
+    fun getAppLockPin(): String? {
+        return prefs.getString(KEY_APP_LOCK_PIN, null)
+    }
+
+    fun isAppLockEnabled(): Boolean {
+        return !getAppLockPin().isNullOrBlank()
+    }
+
+    fun verifyAppLockPin(inputPin: String): Boolean {
+        val pin = getAppLockPin() ?: return true
+        return verifySecretConstantTime(pin, inputPin)
+    }
+
+    fun getAppLockTimeoutMs(): Long {
+        return prefs.getLong(KEY_APP_LOCK_TIMEOUT_MS, APP_LOCK_TIMEOUT_IMMEDIATE_MS)
+    }
+
+    fun setAppLockTimeoutMs(timeoutMs: Long) {
+        prefs.edit().putLong(KEY_APP_LOCK_TIMEOUT_MS, timeoutMs.coerceAtLeast(0L)).apply()
+    }
+
+    fun setArenaPin(pin: String?) {
+        if (pin.isNullOrBlank()) {
+            prefs.edit().remove(KEY_ARENA_LOCK_PIN).commit()
+        } else {
+            prefs.edit().putString(KEY_ARENA_LOCK_PIN, pin.trim()).commit()
+        }
+    }
+
+    fun removeArenaPin() {
+        setArenaPin(null)
+    }
+
+    fun getArenaPin(): String? {
+        return prefs.getString(KEY_ARENA_LOCK_PIN, null)
+    }
+
+    fun isArenaPinLocked(): Boolean {
+        return !getArenaPin().isNullOrBlank()
+    }
+
+    fun verifyArenaPin(inputPin: String): Boolean {
+        val pin = getArenaPin() ?: return true
+        return verifySecretConstantTime(pin, inputPin)
+    }
+
+    fun isArenaLiveViewEnabled(): Boolean {
+        return getBoolean(KEY_ARENA_LIVE_VIEW_ENABLED, false)
+    }
+
+    fun setArenaLiveViewEnabled(enabled: Boolean) {
+        putBoolean(KEY_ARENA_LIVE_VIEW_ENABLED, enabled)
     }
 
     // --- Master Recovery Key (Universal Reset for Forgotten Session Locks) ---
@@ -302,9 +445,13 @@ class EncryptedStorage internal constructor(
 
     fun verifyMasterRecoveryKey(key: String): Boolean {
         val stored = getMasterRecoveryKey() ?: return false
+        return verifySecretConstantTime(stored, key)
+    }
+
+    private fun verifySecretConstantTime(stored: String, input: String): Boolean {
         return java.security.MessageDigest.isEqual(
             stored.toByteArray(Charsets.UTF_8),
-            key.trim().toByteArray(Charsets.UTF_8)
+            input.trim().toByteArray(Charsets.UTF_8)
         )
     }
 
@@ -330,6 +477,26 @@ class EncryptedStorage internal constructor(
 
     fun clearSessionState(sessionId: String) {
         prefs.edit().remove("gecko_session_state_$sessionId").apply()
+    }
+
+    // --- AI Arena 2-Hour Rewarded Ad Pass ---
+
+    fun getArenaUnlockExpiresAt(): Long {
+        return prefs.getLong(KEY_ARENA_UNLOCK_EXPIRES_AT, 0L)
+    }
+
+    fun setArenaUnlockExpiresAt(expiresAtMs: Long) {
+        prefs.edit().putLong(KEY_ARENA_UNLOCK_EXPIRES_AT, expiresAtMs).apply()
+    }
+
+    fun grantArenaPass(nowMs: Long = System.currentTimeMillis()): Long {
+        val expiresAt = nowMs + ARENA_PASS_DURATION_MS
+        setArenaUnlockExpiresAt(expiresAt)
+        return expiresAt
+    }
+
+    fun isArenaUnlocked(nowMs: Long = System.currentTimeMillis()): Boolean {
+        return getArenaUnlockExpiresAt() > nowMs
     }
 }
 

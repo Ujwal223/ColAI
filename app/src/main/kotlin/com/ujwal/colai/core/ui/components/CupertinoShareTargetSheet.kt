@@ -81,11 +81,12 @@ fun CupertinoShareTargetSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var sessionToUnlock by remember { mutableStateOf<Pair<AIService, Session>?>(null) }
+    var sessionToResetWithRecovery by remember { mutableStateOf<Pair<AIService, Session>?>(null) }
 
-    val bgColor = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
-    val cardBg = if (isDark) Color(0xFF2C2C2E) else Color.White
+    val bgColor = com.ujwal.colai.core.ui.theme.ColAITheme.screenBackground(isDark)
+    val cardBg = com.ujwal.colai.core.ui.theme.ColAITheme.cardSurface(isDark)
     val textColor = if (isDark) Color.White else Color.Black
-    val subTextColor = if (isDark) Color(0xFF8E8E93) else Color(0xFF6C6C70)
+    val subTextColor = com.ujwal.colai.core.ui.theme.ColAITheme.secondaryTextColor(isDark)
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -319,7 +320,25 @@ fun CupertinoShareTargetSheet(
             sessionName = session.accountName,
             onDismissRequest = { sessionToUnlock = null },
             onVerifyPin = { pin -> storage.verifySessionPin(session.id, pin) },
+            onForgotPin = if (storage.hasMasterRecoveryKey()) {
+                { sessionToResetWithRecovery = Pair(service, session) }
+            } else null,
             onSuccess = {
+                sessionToUnlock = null
+                onTargetSelected(service, session)
+            },
+            isDark = isDark
+        )
+    }
+
+    sessionToResetWithRecovery?.let { (service, session) ->
+        CupertinoResetWithRecoveryKeyDialog(
+            sessionName = session.accountName,
+            onDismissRequest = { sessionToResetWithRecovery = null },
+            onVerifyRecoveryKey = { key -> storage.verifyMasterRecoveryKey(key) },
+            onRecoverySuccess = {
+                storage.removeSessionPin(session.id)
+                sessionToResetWithRecovery = null
                 sessionToUnlock = null
                 onTargetSelected(service, session)
             },

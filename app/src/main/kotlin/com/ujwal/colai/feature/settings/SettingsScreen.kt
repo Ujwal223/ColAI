@@ -107,6 +107,7 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onOpenSessionsManagement: () -> Unit,
+    onOpenAppLock: () -> Unit,
     onOpenSessionLocks: () -> Unit,
     onOpenNotificationsSettings: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -176,12 +177,8 @@ fun SettingsScreen(
         }
     }
 
-    val isHighContrast = com.ujwal.colai.core.ui.theme.LocalContrastLevel.current == "high"
-    val scaffoldBg = if (isDarkTheme) {
-        if (isHighContrast) Color.Black else CupertinoDarkBg
-    } else {
-        if (isHighContrast) Color.White else CupertinoLightBg
-    }
+    val scaffoldBg = com.ujwal.colai.core.ui.theme.ColAITheme.screenBackground(isDarkTheme)
+    val mutedTextColor = com.ujwal.colai.core.ui.theme.ColAITheme.secondaryTextColor(isDarkTheme)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -274,9 +271,9 @@ fun SettingsScreen(
                 }
             }
 
-            // SECTION 2: MANAGEMENT
+            // SECTION 2: SESSION MANAGEMENT
             CupertinoFormSection(
-                header = "MANAGEMENT",
+                header = "SESSION MANAGEMENT",
                 isDark = isDarkTheme
             ) {
                 // Sessions -> Manage
@@ -303,7 +300,37 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = CupertinoSystemGrey,
+                            tint = mutedTextColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                // App Lock -> Enabled / Configure
+                CupertinoFormRow(
+                    prefix = {
+                        Text(
+                            text = "App Lock",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+                            color = if (isDarkTheme) Color.White else Color.Black
+                        )
+                    },
+                    onClick = onOpenAppLock,
+                    isDark = isDarkTheme
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = if (storage.isAppLockEnabled()) "Enabled" else "Configure",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                            color = CupertinoActiveBlue
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = mutedTextColor,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -326,111 +353,71 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = if (storage.hasMasterRecoveryKey()) "Secured" else "Configure",
+                            text = if (storage.isArenaPinLocked() || storage.hasMasterRecoveryKey()) {
+                                "Secured"
+                            } else {
+                                "Configure"
+                            },
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
                             color = CupertinoActiveBlue
                         )
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = null,
-                            tint = CupertinoSystemGrey,
+                            tint = mutedTextColor,
                             modifier = Modifier.size(16.dp)
                         )
                     }
                 }
 
-                // Share Personal Cookies
+                // Share Session Cookies
                 var sharedPersonalCookies by remember { mutableStateOf(storage.isSharedPersonalCookiesEnabled()) }
                 CupertinoFormRow(
                     prefix = {
                         Column {
                             Text(
-                                text = "Share Personal Cookies",
+                                text = "Share SSO Login",
                                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
                                 color = if (isDarkTheme) Color.White else Color.Black
                             )
                             Text(
                                 text = "Share Google/SSO login across default personal sessions",
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                color = CupertinoSystemGrey
+                                color = mutedTextColor
                             )
                         }
                     },
+                    showDivider = false,
                     isDark = isDarkTheme
                 ) {
                     CupertinoSwitch(
                         checked = sharedPersonalCookies,
                         onCheckedChange = { checked ->
                             sharedPersonalCookies = checked
-                            storage.setSharedPersonalCookiesEnabled(checked)
                             haptics.selection()
+                            scope.launch {
+                                val expectedContexts = withContext(Dispatchers.IO) {
+                                    val dbSessions = db.sessionDao().getAllSessionsList()
+                                    if (!checked && !storage.hasSharedContainerSessionIds()) {
+                                        // Preserve existing visited personal sessions on upgrade before turning sharing off
+                                        dbSessions
+                                            .filter { it.isDefault && !storage.getSessionState(it.id).isNullOrBlank() }
+                                            .forEach { storage.markSessionUsingSharedContainer(it.id) }
+                                    }
+                                    storage.setSharedPersonalCookiesEnabled(checked)
+                                    dbSessions.associate { it.id to storage.resolveEffectiveContextId(it) }
+                                }
+                                if (com.ujwal.colai.core.engine.GeckoRuntimeManager.isInitialized) {
+                                    com.ujwal.colai.core.engine.GeckoSessionPool.getInstance()
+                                        .evictSessionsWithMismatchedContext(expectedContexts)
+                                }
+                            }
                         }
                     )
                 }
-
-                // Notifications -> Configure
-                CupertinoFormRow(
-                    prefix = {
-                        Text(
-                            text = "Notifications",
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
-                            color = if (isDarkTheme) Color.White else Color.Black
-                        )
-                    },
-                    onClick = onOpenNotificationsSettings,
-                    isDark = isDarkTheme
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "Configure",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
-                            color = CupertinoActiveBlue
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = CupertinoSystemGrey,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-
-                // About ColAI -> v1.0.1
-                CupertinoFormRow(
-                    prefix = {
-                        Text(
-                            text = "About ColAI",
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
-                            color = if (isDarkTheme) Color.White else Color.Black
-                        )
-                    },
-                    onClick = onOpenAbout,
-                    showDivider = false,
-                    isDark = isDarkTheme
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "v${BuildConfig.VERSION_NAME}",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
-                            color = CupertinoSystemGrey
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = CupertinoSystemGrey,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
             }
 
-            // SECTION 4: WIDGET OPTIONS
+            // SECTION 3: WIDGET & NOTIFICATIONS
             val widgetServiceId = storage.getWidgetServiceId()
             val isHomepage = widgetServiceId == EncryptedStorage.TARGET_HOMEPAGE || widgetServiceId.isNullOrBlank()
 
@@ -455,14 +442,44 @@ fun SettingsScreen(
             }
 
             CupertinoFormSection(
-                header = "WIDGET OPTIONS",
+                header = "WIDGET & NOTIFICATIONS",
                 isDark = isDarkTheme
             ) {
+                // Notifications -> Configure
+                CupertinoFormRow(
+                    prefix = {
+                        Text(
+                            text = "Notifications",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+                            color = if (isDarkTheme) Color.White else Color.Black
+                        )
+                    },
+                    onClick = onOpenNotificationsSettings,
+                    isDark = isDarkTheme
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Configure",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                            color = CupertinoActiveBlue
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = mutedTextColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
                 CupertinoFormRow(
                     prefix = {
                         Text(
                             text = "Widget Opens",
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
                             color = if (isDarkTheme) Color.White else Color.Black
                         )
                     },
@@ -496,6 +513,7 @@ fun SettingsScreen(
                     },
                     onClick = {
                         haptics.selection()
+                        com.ujwal.colai.core.security.AppLockGuard.suppressNextStop()
                         val timestamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault()).format(java.util.Date())
                         createBackupLauncher.launch("colai_backup_$timestamp.colai")
                     },
@@ -520,6 +538,7 @@ fun SettingsScreen(
                     },
                     onClick = {
                         haptics.selection()
+                        com.ujwal.colai.core.security.AppLockGuard.suppressNextStop()
                         restoreBackupLauncher.launch(arrayOf("*/*"))
                     },
                     showDivider = false,
@@ -528,9 +547,45 @@ fun SettingsScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = CupertinoSystemGrey,
+                        tint = mutedTextColor,
                         modifier = Modifier.size(16.dp)
                     )
+                }
+            }
+
+            // SECTION 6: ABOUT
+            CupertinoFormSection(
+                header = "ABOUT",
+                isDark = isDarkTheme
+            ) {
+                CupertinoFormRow(
+                    prefix = {
+                        Text(
+                            text = "About ColAI",
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+                            color = if (isDarkTheme) Color.White else Color.Black
+                        )
+                    },
+                    onClick = onOpenAbout,
+                    showDivider = false,
+                    isDark = isDarkTheme
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                            color = mutedTextColor
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = mutedTextColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 
@@ -812,14 +867,11 @@ fun DonationBanner(
 ) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
-    val isHighContrast = com.ujwal.colai.core.ui.theme.LocalContrastLevel.current == "high"
+    val isHighContrast = com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast
 
-    val cardBg = if (isDark) {
-        if (isHighContrast) Color(0xFF141416) else Color(0xFF1C1C1E)
-    } else {
-        if (isHighContrast) Color(0xFFF2F2F7) else Color(0xFFF9F9FB)
-    }
-    val borderColor = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
+    val cardBg = com.ujwal.colai.core.ui.theme.ColAITheme.cardSurface(isDark)
+    val borderColor = com.ujwal.colai.core.ui.theme.ColAITheme.cardBorderColor(isDark)
+    val mutedTextColor = com.ujwal.colai.core.ui.theme.ColAITheme.secondaryTextColor(isDark)
 
     Box(
         modifier = modifier
@@ -827,7 +879,7 @@ fun DonationBanner(
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(cardBg)
-            .border(width = 0.5.dp, color = borderColor, shape = RoundedCornerShape(14.dp))
+            .border(width = if (isHighContrast) 1.25.dp else 0.5.dp, color = borderColor, shape = RoundedCornerShape(14.dp))
             .padding(14.dp)
     ) {
         Column(
@@ -838,8 +890,8 @@ fun DonationBanner(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
-                        .border(0.5.dp, if (isDark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6), CircleShape),
+                        .background(if (isDark) Color(0xFF23252E) else Color(0xFFEAE6DC))
+                        .border(0.5.dp, borderColor, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -859,7 +911,7 @@ fun DonationBanner(
                     )
                     Text(
                         text = "100% free and open-source. Help support development voluntarily!",
-                        color = CupertinoSystemGrey,
+                        color = mutedTextColor,
                         fontSize = 12.sp,
                         lineHeight = 16.sp
                     )
@@ -917,9 +969,9 @@ fun DonationBanner(
                         .weight(1f)
                         .height(40.dp),
                     shape = RoundedCornerShape(20.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isDark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7),
+                        containerColor = if (isDark) Color(0xFF1C1E24) else Color(0xFFF4F1EA),
                         contentColor = if (isDark) Color.White else Color.Black
                     )
                 ) {

@@ -1,20 +1,22 @@
 package com.ujwal.colai.feature.webview
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -23,20 +25,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.SolidColor
@@ -56,7 +58,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ujwal.colai.core.model.AIService
@@ -67,16 +69,17 @@ import com.ujwal.colai.core.ui.components.CupertinoActionSheetDialog
 import com.ujwal.colai.core.ui.components.CupertinoActiveBlue
 import com.ujwal.colai.core.ui.components.CupertinoAlertDialog
 import com.ujwal.colai.core.ui.components.CupertinoSetPinDialog
+import com.ujwal.colai.core.ui.components.LiquidGlassCircleButton
+import com.ujwal.colai.core.ui.theme.ColAISprings
+import com.ujwal.colai.core.ui.theme.ColAITheme
 import com.ujwal.colai.util.rememberHaptics
 import kotlinx.coroutines.launch
 
 /**
- * EXACT Cupertino Top Navigation Bar:
- * - Leading: chevron_back (if canGoBack -> goBack; else onBackToHome)
- * - Middle: "ColAI"
- * - Trailing: refresh icon with rotation animation during reload
- * - Dynamic background & text color adaptation
- * - Integrated 2.5dp linear progress indicator right below the bar
+ * Floating iOS Liquid-Glass WebView top bar:
+ * - Background mirrors the webpage's top canvas color without altering page elements
+ * - Leading circular glass Back button and trailing circular glass Reload button
+ * - Omits redundant AI provider title since providers already display branding in-page
  */
 @Composable
 fun CupertinoWebViewTopBar(
@@ -105,10 +108,10 @@ fun CupertinoWebViewTopBar(
         }
     }
 
-    val bgColor = activeBgColor ?: (if (isDark) Color(0xFF000000) else Color(0xFFFFFFFF))
+    val targetBg = activeBgColor ?: (if (isDark) Color(0xFF111215) else Color(0xFFF4F1EA))
+    val bgColor by rememberAnimatedAdaptiveColor(targetBg, label = "WebTopBarMirroredBg")
     val isBgDark = ThemeColorAdapter.isColorDark(bgColor)
-    val textColor = activeTextColor ?: (if (isBgDark) Color.White else Color(0xFF111114))
-    val dividerColor = (if (isBgDark) Color.White else Color.Black).copy(alpha = 0.04f)
+    val iconTint = activeTextColor ?: (if (isBgDark) Color(0xFFF5F5F7) else Color(0xFF18181B))
 
     Column(
         modifier = modifier
@@ -119,40 +122,27 @@ fun CupertinoWebViewTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Leading Chevron Back Button
-            IconButton(
+            LiquidGlassCircleButton(
                 onClick = {
                     haptics.selection()
                     onBackToHome()
-                }
+                },
+                isDarkSurface = isBgDark,
+                size = 40.dp
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
-                    tint = textColor,
-                    modifier = Modifier.size(22.dp)
+                    tint = iconTint,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
-            // Middle Title: AI Service Name or "ColAI"
-            Text(
-                text = serviceName,
-                style = TextStyle(
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.4).sp
-                ),
-                color = textColor,
-                textAlign = TextAlign.Center
-            )
-
-            // Trailing Refresh Button with rotation
-            IconButton(
+            LiquidGlassCircleButton(
                 onClick = {
                     haptics.selection()
                     scope.launch {
@@ -162,41 +152,40 @@ fun CupertinoWebViewTopBar(
                         )
                     }
                     onReload()
-                }
+                },
+                isDarkSurface = isBgDark,
+                size = 40.dp
             ) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
                     contentDescription = "Reload",
-                    tint = textColor,
+                    tint = iconTint,
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(19.dp)
                         .rotate(rotation.value)
                 )
             }
         }
 
-        // Linear Progress Bar (2.5dp height right below top bar when progress > 0 and < 1)
         if (isLoading && progress in 0.01f..0.99f) {
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.5.dp),
+                    .height(2.dp),
                 color = CupertinoActiveBlue,
                 trackColor = Color.Transparent
             )
         }
-
-        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
     }
 }
 
 /**
- * EXACT Cupertino Bottom Session Toolbar:
- * - SingleChildScrollView horizontal
- * - Session tabs with active accent fill (12dp radius) and ghost outline for inactive
- * - Long-press on session tab shows CupertinoActionSheet to delete session
- * - Trailing Add Session button (CupertinoIcons.add_circled) opens "New Account Session" dialog
+ * Floating iOS Liquid-Glass Session Bottom Bar:
+ * - Outer backdrop mirrors the webpage's bottom background color cleanly
+ * - Centered floating glass capsule containing session pills and trailing "+" action
+ * - Active session renders as a high-contrast solid pill; inactive tabs sit in subtle glass wells
+ * - Preserves tap-to-switch, long-press action sheet, PIN lock indicator, and Add Session flow
  */
 @Composable
 fun CupertinoSessionBottomBar(
@@ -223,102 +212,210 @@ fun CupertinoSessionBottomBar(
     var sessionToClearData by remember { mutableStateOf<Session?>(null) }
     var newAccountNameInput by remember { mutableStateOf("") }
 
-    val barBg = activeBgColor ?: (if (isDark) Color(0xFF000000) else Color(0xFFFFFFFF))
+    val targetBarBg = activeBgColor ?: (if (isDark) Color(0xFF111215) else Color(0xFFF4F1EA))
+    val barBg by rememberAnimatedAdaptiveColor(targetBarBg, label = "WebBottomBarMirroredBg")
     val isBarDark = ThemeColorAdapter.isColorDark(barBg)
-    val contentColor = activeTextColor ?: (if (isBarDark) Color.White else Color(0xFF111114))
-    val primaryColor = activePrimaryColor ?: CupertinoActiveBlue
-    val topBorderColor = (if (isBarDark) Color.White else Color.Black).copy(alpha = 0.04f)
+    val isHighContrast = ColAITheme.isHighContrast
 
-    Column(
+    val capsuleBg = if (isBarDark) {
+        if (isHighContrast) Color(0xFF121318) else Color(0xDF18191D)
+    } else {
+        if (isHighContrast) Color(0xFFFFFFFF) else Color(0xEAF7F5EF)
+    }
+
+    val capsuleBorder = if (isBarDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (isHighContrast) 0.55f else 0.36f),
+                Color.White.copy(alpha = if (isHighContrast) 0.25f else 0.10f),
+                Color.White.copy(alpha = if (isHighContrast) 0.38f else 0.18f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                if (isHighContrast) Color(0x55000000) else Color.White.copy(alpha = 0.92f),
+                if (isHighContrast) Color(0x45000000) else Color.Black.copy(alpha = 0.12f)
+            )
+        )
+    }
+
+    val capsuleSizeSpec = remember {
+        spring<IntSize>(
+            dampingRatio = ColAISprings.Fluid.dampingRatio,
+            stiffness = ColAISprings.Fluid.stiffness
+        )
+    }
+    val pillColorSpec = remember {
+        spring<Color>(
+            dampingRatio = ColAISprings.Snappy.dampingRatio,
+            stiffness = ColAISprings.Snappy.stiffness
+        )
+    }
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .background(barBg)
             .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        HorizontalDivider(thickness = 0.5.dp, color = topBorderColor)
-
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .animateContentSize(animationSpec = capsuleSizeSpec)
+                .shadow(
+                    elevation = if (isBarDark) 16.dp else 10.dp,
+                    shape = CircleShape,
+                    spotColor = Color.Black.copy(alpha = if (isBarDark) 0.45f else 0.16f),
+                    ambientColor = Color.Black.copy(alpha = 0.20f)
+                )
+                .clip(CircleShape)
+                .background(capsuleBg)
+                .border(
+                    width = if (isHighContrast) 1.25.dp else 0.85.dp,
+                    brush = capsuleBorder,
+                    shape = CircleShape
+                )
+                .padding(horizontal = 6.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            sessions.forEach { session ->
-                val isActive = session.id == activeSession?.id
-                val isLocked = remember(session.id, sessionForPin) {
-                    storage.isSessionPinLocked(session.id)
-                }
-                val tabShape = RoundedCornerShape(12.dp)
+            Row(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                sessions.forEach { session ->
+                    val isActive = session.id == activeSession?.id
+                    val isLocked = remember(session.id, sessionForPin) {
+                        storage.isSessionPinLocked(session.id)
+                    }
 
-                val tabBg = if (isActive) primaryColor else (if (isBarDark) Color(0x1AFFFFFF) else Color(0x0C000000))
-                val tabBorder = if (isActive) null else (if (isBarDark) Color(0x33FFFFFF) else Color(0x1F000000))
-                val tabText = if (isActive) Color.White else contentColor.copy(alpha = 0.85f)
+                    val targetPillBg = when {
+                        isActive && isBarDark -> Color(0xFFF6F6F8)
+                        isActive -> Color(0xFF1C1D22)
+                        isBarDark -> if (isHighContrast) Color(0x2EFFFFFF) else Color(0x1CFFFFFF)
+                        else -> if (isHighContrast) Color(0x1A000000) else Color(0x0E000000)
+                    }
+                    val pillBorder = when {
+                        isActive -> null
+                        isBarDark -> Color.White.copy(alpha = if (isHighContrast) 0.36f else 0.16f)
+                        else -> Color.Black.copy(alpha = if (isHighContrast) 0.35f else 0.12f)
+                    }
+                    val targetPillContentColor = when {
+                        isActive && isBarDark -> Color(0xFF141519)
+                        isActive -> Color.White
+                        isBarDark -> Color(0xFFE5E5EA)
+                        else -> Color(0xFF18181B)
+                    }
+                    val pillBg by animateColorAsState(
+                        targetValue = targetPillBg,
+                        animationSpec = pillColorSpec,
+                        label = "SessionPillBg"
+                    )
+                    val pillContentColor by animateColorAsState(
+                        targetValue = targetPillContentColor,
+                        animationSpec = pillColorSpec,
+                        label = "SessionPillContent"
+                    )
 
-                Box(
-                    modifier = Modifier
-                        .padding(end = 8.dp)
-                        .clip(tabShape)
-                        .then(
-                            if (tabBorder != null) {
-                                Modifier.border(width = 1.dp, color = tabBorder, shape = tabShape)
-                            } else Modifier
-                        )
-                        .background(tabBg)
-                        .pointerInput(session.id) {
-                            detectTapGestures(
-                                onTap = {
-                                    haptics.selection()
-                                    onSelectSession(session)
-                                },
-                                onLongPress = {
-                                    haptics.impactMedium()
-                                    sessionForActions = session
-                                }
+                    Box(
+                        modifier = Modifier
+                            .animateContentSize(animationSpec = capsuleSizeSpec)
+                            .clip(CircleShape)
+                            .then(
+                                if (pillBorder != null) {
+                                    Modifier.border(width = 0.75.dp, color = pillBorder, shape = CircleShape)
+                                } else Modifier
                             )
-                        }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = session.accountName,
-                            style = TextStyle(
-                                fontSize = 14.sp,
-                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium
+                            .background(pillBg)
+                            .pointerInput(session.id) {
+                                detectTapGestures(
+                                    onTap = {
+                                        haptics.selection()
+                                        onSelectSession(session)
+                                    },
+                                    onLongPress = {
+                                        haptics.impactMedium()
+                                        sessionForActions = session
+                                    }
+                                )
+                            }
+                            .padding(
+                                horizontal = if (isActive) 15.dp else 13.dp,
+                                vertical = 9.dp
                             ),
-                            color = tabText
-                        )
-                        if (isLocked) {
-                            Icon(
-                                imageVector = Icons.Default.Lock,
-                                contentDescription = "PIN Locked",
-                                tint = tabText.copy(alpha = 0.75f),
-                                modifier = Modifier.size(12.dp)
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            if (isLocked) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = "PIN Locked",
+                                    tint = pillContentColor.copy(alpha = if (isActive) 0.9f else 0.75f),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            } else if (isActive) {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = null,
+                                    tint = pillContentColor,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                            Text(
+                                text = session.accountName,
+                                style = TextStyle(
+                                    fontSize = 13.5.sp,
+                                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium
+                                ),
+                                color = pillContentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
             }
 
-            // Add Session Button (28dp)
-            IconButton(
-                onClick = {
-                    haptics.impactLight()
-                    newAccountNameInput = ""
-                    showAddDialog = true
-                },
-                modifier = Modifier.padding(start = 4.dp)
+            Spacer(modifier = Modifier.width(6.dp))
+
+            // Trailing Add Session circular button inside the capsule
+            val addBg = if (isBarDark) {
+                if (isHighContrast) Color(0x32FFFFFF) else Color(0x22FFFFFF)
+            } else {
+                if (isHighContrast) Color(0x1E000000) else Color(0x10000000)
+            }
+            val addBorder = if (isBarDark) {
+                Color.White.copy(alpha = if (isHighContrast) 0.42f else 0.22f)
+            } else {
+                Color.Black.copy(alpha = if (isHighContrast) 0.35f else 0.14f)
+            }
+            val addTint = if (isBarDark) Color(0xFFF5F5F7) else Color(0xFF18181B)
+
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(addBg)
+                    .border(0.75.dp, addBorder, CircleShape)
+                    .clickable {
+                        haptics.impactLight()
+                        newAccountNameInput = ""
+                        showAddDialog = true
+                    },
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.AddCircleOutline,
+                    imageVector = Icons.Default.Add,
                     contentDescription = "New Session",
-                    tint = contentColor,
-                    modifier = Modifier.size(28.dp)
+                    tint = addTint,
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }

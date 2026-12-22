@@ -102,6 +102,8 @@ fun HomeScreen(
     onOpenManageSessions: (AIService) -> Unit,
     onOpenAddService: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenArena: () -> Unit = {},
+    isArenaUnlocked: Boolean = false,
     onWatchAd: () -> Unit = {},
     onToggleTheme: (() -> Unit)? = null,
     isDarkTheme: Boolean = isSystemInDarkTheme(),
@@ -116,7 +118,7 @@ fun HomeScreen(
 
     var selectedServiceForOptions by remember { mutableStateOf<AIService?>(null) }
 
-    val scaffoldBg = if (isDarkTheme) CupertinoDarkBg else CupertinoLightBg
+    val scaffoldBg = com.ujwal.colai.core.ui.theme.ColAITheme.screenBackground(isDarkTheme)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -172,7 +174,7 @@ fun HomeScreen(
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = (-1.0).sp
                                 ),
-                                color = if (isDarkTheme) Color.White else Color.Black
+                                color = if (isDarkTheme) Color(0xFFF5F5F7) else Color(0xFF18181B)
                             )
 
                             Spacer(modifier = Modifier.width(8.dp))
@@ -220,7 +222,22 @@ fun HomeScreen(
                             },
                             onLongPress = {
                                 selectedServiceForOptions = service
-                            }
+                            },
+                            modifier = Modifier.animateItem()
+                        )
+                    }
+
+                    // Place AI Arena as the final tile so 8 services + Arena form a balanced 3x3 grid
+                    item(key = "colai_arena_tile") {
+                        val isArenaPinLocked = com.ujwal.colai.core.security.EncryptedStorage.getInstance(
+                            androidx.compose.ui.platform.LocalContext.current
+                        ).isArenaPinLocked()
+                        ArenaGridCard(
+                            isUnlocked = isArenaUnlocked,
+                            isPinLocked = isArenaPinLocked,
+                            isDark = isDarkTheme,
+                            onTap = onOpenArena,
+                            modifier = Modifier.animateItem()
                         )
                     }
                 }
@@ -255,7 +272,9 @@ fun HomeScreen(
                     DefaultServicesRepository.ID_DEEPSEEK,
                     DefaultServicesRepository.ID_GROK,
                     DefaultServicesRepository.ID_GEMINI,
-                    DefaultServicesRepository.ID_PERPLEXITY
+                    DefaultServicesRepository.ID_PERPLEXITY,
+                    DefaultServicesRepository.ID_META,
+                    DefaultServicesRepository.ID_LUMO
                 )
 
                 val actions = mutableListOf<ActionSheetAction>()
@@ -368,23 +387,28 @@ fun FloatingLiquidGlassNavBar(
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberHaptics()
-    val isHighContrast = com.ujwal.colai.core.ui.theme.LocalContrastLevel.current == "high"
+    val isHighContrast = com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast
     val shape = CircleShape
 
-    // Multi-layer frosted liquid glass
+    // Multi-layer frosted liquid glass aligned to Arena dark & warm cream light palette
     val glassBg = if (isDark) {
-        if (isHighContrast) Color(0xF2121214) else Color(0xDD1C1C20)
+        if (isHighContrast) Color(0xFF121318) else Color(0xE61C1E24)
     } else {
-        if (isHighContrast) Color(0xF8FFFFFF) else Color(0xEEF8F8FC)
+        if (isHighContrast) Color(0xFFFAF8F3) else Color(0xEEFBF9F4)
     }
 
-    val borderBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (isDark) 0.40f else 0.85f),
-            (if (isDark) Color.White else Color.Black).copy(alpha = if (isDark) 0.12f else 0.08f),
-            Color.Transparent
+    val borderBrush = if (isHighContrast) {
+        val c = com.ujwal.colai.core.ui.theme.ColAITheme.cardBorderColor(isDark)
+        Brush.verticalGradient(listOf(c, c))
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isDark) 0.40f else 0.85f),
+                (if (isDark) Color.White else Color.Black).copy(alpha = if (isDark) 0.12f else 0.08f),
+                Color.Transparent
+            )
         )
-    )
+    }
 
     val borderWidth = if (isHighContrast) 1.5.dp else 1.dp
 
@@ -419,13 +443,19 @@ fun FloatingLiquidGlassNavBar(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(if (isDark) Color(0x18FFFFFF) else Color(0x0C000000)),
+                        .background(
+                            if (isDark) {
+                                if (isHighContrast) Color(0x2EFFFFFF) else Color(0x18FFFFFF)
+                            } else {
+                                if (isHighContrast) Color(0x1A000000) else Color(0x0C000000)
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = if (isDark) Icons.Default.DarkMode else Icons.Default.LightMode,
                         contentDescription = "Toggle Theme",
-                        tint = if (isDark) Color.White else Color(0xFF1C1C1E),
+                        tint = if (isDark) Color(0xFFF5F5F7) else Color(0xFF18181B),
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -486,13 +516,19 @@ fun FloatingLiquidGlassNavBar(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(if (isDark) Color(0x18FFFFFF) else Color(0x0C000000)),
+                        .background(
+                            if (isDark) {
+                                if (isHighContrast) Color(0x2EFFFFFF) else Color(0x18FFFFFF)
+                            } else {
+                                if (isHighContrast) Color(0x1A000000) else Color(0x0C000000)
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Settings,
                         contentDescription = "Settings",
-                        tint = if (isDark) Color.White else Color(0xFF1C1C1E),
+                        tint = if (isDark) Color(0xFFF5F5F7) else Color(0xFF18181B),
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -622,7 +658,9 @@ private fun HomeEmptyState(
                     fontSize = 15.sp,
                     lineHeight = 21.sp
                 ),
-                color = (if (isDark) Color.White else Color.Black).copy(alpha = 0.60f),
+                color = (if (isDark) Color.White else Color.Black).copy(
+                    alpha = if (com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast) 0.85f else 0.60f
+                ),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 24.dp)
             )

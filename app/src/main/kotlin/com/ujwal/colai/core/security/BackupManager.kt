@@ -128,6 +128,10 @@ object BackupManager {
                 if (options.includeSecurity) {
                     val securityObj = JSONObject().apply {
                         storage.getMasterRecoveryKey()?.let { put("master_recovery_key", it) }
+                        put("biometric_unlock_enabled", storage.isBiometricUnlockEnabled())
+                        storage.getAppLockPin()?.let { put("app_lock_pin", it) }
+                        put("app_lock_timeout_ms", storage.getAppLockTimeoutMs())
+                        storage.getArenaPin()?.let { put("arena_lock_pin", it) }
                         val pinsObj = JSONObject()
                         db.sessionDao().getAllSessionsList().forEach { s ->
                             storage.getSessionPin(s.id)?.let { pinsObj.put(s.id, it) }
@@ -339,6 +343,18 @@ object BackupManager {
                     val secObj = payload.getJSONObject("security")
                     if (secObj.has("master_recovery_key")) {
                         storage.setMasterRecoveryKey(secObj.getString("master_recovery_key"))
+                    }
+                    if (secObj.has("biometric_unlock_enabled")) {
+                        storage.setBiometricUnlockEnabled(secObj.getBoolean("biometric_unlock_enabled"))
+                    }
+                    if (secObj.has("app_lock_pin")) {
+                        storage.setAppLockPin(secObj.getString("app_lock_pin"))
+                    }
+                    if (secObj.has("app_lock_timeout_ms")) {
+                        storage.setAppLockTimeoutMs(secObj.getLong("app_lock_timeout_ms"))
+                    }
+                    if (secObj.has("arena_lock_pin")) {
+                        storage.setArenaPin(secObj.getString("arena_lock_pin"))
                     }
                     if (secObj.has("session_pins")) {
                         val pinsObj = secObj.getJSONObject("session_pins")

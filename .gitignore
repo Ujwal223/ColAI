@@ -83,3 +83,4 @@ migrate_working_dir/
 .agents/
 scratch_backup.colai
 skills-lock.json
+future_plans.txt

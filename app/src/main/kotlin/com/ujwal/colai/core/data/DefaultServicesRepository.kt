@@ -11,13 +11,15 @@ import com.ujwal.colai.core.security.EncryptedStorage
 import java.util.UUID
 
 /**
- * Repository responsible for initial database seeding of the 6 canonical AI services:
+ * Repository responsible for initial database seeding of the 8 canonical AI services:
  * - ChatGPT
  * - Claude
  * - DeepSeek
  * - Grok
  * - Gemini
  * - Perplexity
+ * - Meta AI
+ * - Lumo
  *
  * Automatically provisions an isolated default session for each service on clean installation.
  */
@@ -45,6 +47,8 @@ class DefaultServicesRepository(
         const val ID_GROK = "grok"
         const val ID_GEMINI = "gemini"
         const val ID_PERPLEXITY = "perplexity"
+        const val ID_META = "meta"
+        const val ID_LUMO = "lumo"
 
         fun getDefaultIconResource(serviceId: String): Int? {
             return when (serviceId.lowercase()) {
@@ -54,6 +58,8 @@ class DefaultServicesRepository(
                 ID_GROK -> com.ujwal.colai.R.drawable.ic_service_grok
                 ID_GEMINI -> com.ujwal.colai.R.drawable.ic_service_gemini
                 ID_PERPLEXITY -> com.ujwal.colai.R.drawable.ic_service_perplexity
+                ID_META -> com.ujwal.colai.R.drawable.ic_service_meta
+                ID_LUMO -> com.ujwal.colai.R.drawable.ic_service_lumo
                 else -> null
             }
         }
@@ -66,6 +72,8 @@ class DefaultServicesRepository(
                 ID_GROK -> "https://grok.com/favicon.ico"
                 ID_GEMINI -> "https://www.gstatic.com/lamda/images/favicon_v1_150160d13f3925574452.png"
                 ID_PERPLEXITY -> "https://www.perplexity.ai/favicon.ico"
+                ID_META -> "https://www.meta.ai/favicon.ico"
+                ID_LUMO -> "https://lumo.proton.me/favicon.ico"
                 else -> null
             }
         }
@@ -95,10 +103,10 @@ class DefaultServicesRepository(
                     createdAt = now
                 ),
                 AIService(
-                    id = ID_DEEPSEEK,
-                    name = "DeepSeek",
-                    url = "https://chat.deepseek.com",
-                    faviconUrl = "https://www.deepseek.com/favicon.ico",
+                    id = ID_GEMINI,
+                    name = "Gemini",
+                    url = "https://gemini.google.com",
+                    faviconUrl = "https://www.gstatic.com/lamda/images/favicon_v1_150160d13f3925574452.png",
                     iconPath = null,
                     sortOrder = 2,
                     createdAt = now
@@ -113,10 +121,10 @@ class DefaultServicesRepository(
                     createdAt = now
                 ),
                 AIService(
-                    id = ID_GEMINI,
-                    name = "Gemini",
-                    url = "https://gemini.google.com",
-                    faviconUrl = "https://www.gstatic.com/lamda/images/favicon_v1_150160d13f3925574452.png",
+                    id = ID_DEEPSEEK,
+                    name = "DeepSeek",
+                    url = "https://chat.deepseek.com",
+                    faviconUrl = "https://www.deepseek.com/favicon.ico",
                     iconPath = null,
                     sortOrder = 4,
                     createdAt = now
@@ -128,6 +136,24 @@ class DefaultServicesRepository(
                     faviconUrl = "https://www.perplexity.ai/favicon.ico",
                     iconPath = null,
                     sortOrder = 5,
+                    createdAt = now
+                ),
+                AIService(
+                    id = ID_META,
+                    name = "Meta AI",
+                    url = "https://www.meta.ai/",
+                    faviconUrl = "https://www.meta.ai/favicon.ico",
+                    iconPath = null,
+                    sortOrder = 6,
+                    createdAt = now
+                ),
+                AIService(
+                    id = ID_LUMO,
+                    name = "Lumo",
+                    url = "https://lumo.proton.me/guest",
+                    faviconUrl = "https://lumo.proton.me/favicon.ico",
+                    iconPath = null,
+                    sortOrder = 7,
                     createdAt = now
                 )
             )
@@ -147,19 +173,37 @@ class DefaultServicesRepository(
      * @return Number of services seeded (0 if already populated).
      */
     suspend fun seedIfEmpty(): Int {
-        val currentCount = serviceDao.countServices()
-        if (currentCount > 0) {
-            Log.d(TAG, "Database already has $currentCount services, skipping seed.")
+        val existingServices = serviceDao.getAllServicesList()
+        val existingById = existingServices.associateBy { it.id }
+
+        // One-time homepage swap for existing installs where DeepSeek (2) still precedes Gemini (4)
+        val existingDeepSeek = existingById[ID_DEEPSEEK]
+        val existingGemini = existingById[ID_GEMINI]
+        if (existingDeepSeek != null && existingGemini != null &&
+            existingDeepSeek.sortOrder == 2 && existingGemini.sortOrder == 4
+        ) {
+            serviceDao.insertServices(
+                listOf(
+                    existingGemini.copy(sortOrder = 2),
+                    existingDeepSeek.copy(sortOrder = 4)
+                )
+            )
+        }
+
+        val existingIds = existingById.keys
+        val missingServices = getDefaultServices().filter { it.id !in existingIds }
+        if (missingServices.isEmpty()) {
+            Log.d(TAG, "All canonical default services already present (${existingIds.size} total), skipping seed.")
             return 0
         }
 
-        Log.i(TAG, "Seeding database with 6 default AI services and initial container sessions...")
+        val isFreshInstall = existingIds.isEmpty()
+        Log.i(TAG, "Seeding ${missingServices.size} canonical AI services with initial container sessions...")
 
-        val defaultServices = getDefaultServices()
         val servicesToInsert = mutableListOf<AIService>()
         val sessionsToInsert = mutableListOf<Session>()
 
-        for (service in defaultServices) {
+        for (service in missingServices) {
             val defaultSessionId = UUID.randomUUID().toString()
             val initialSession = Session(
                 id = defaultSessionId,
@@ -176,13 +220,15 @@ class DefaultServicesRepository(
         serviceDao.insertServices(servicesToInsert)
         sessionDao.insertSessions(sessionsToInsert)
 
-        // Set default active service and widget target in preferences (default is App Homepage)
-        encryptedStorage?.let { storage ->
-            if (storage.getActiveServiceId() == null) {
-                storage.setActiveServiceId(ID_CHATGPT)
-                val chatgptSession = sessionsToInsert.find { it.serviceId == ID_CHATGPT }
-                storage.setActiveSessionId(chatgptSession?.id)
-                storage.setWidgetTarget(EncryptedStorage.TARGET_HOMEPAGE, null)
+        // Set default active service and widget target in preferences on fresh install
+        if (isFreshInstall) {
+            encryptedStorage?.let { storage ->
+                if (storage.getActiveServiceId() == null) {
+                    storage.setActiveServiceId(ID_CHATGPT)
+                    val chatgptSession = sessionsToInsert.find { it.serviceId == ID_CHATGPT }
+                    storage.setActiveSessionId(chatgptSession?.id)
+                    storage.setWidgetTarget(EncryptedStorage.TARGET_HOMEPAGE, null)
+                }
             }
         }
 

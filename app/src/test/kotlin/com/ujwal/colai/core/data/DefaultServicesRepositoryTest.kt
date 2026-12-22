@@ -19,7 +19,7 @@ class DefaultServicesRepositoryTest {
     @Test
     fun testDefaultServicesListIntegrity() {
         val services = DefaultServicesRepository.getDefaultServices()
-        assertEquals(6, services.size)
+        assertEquals(8, services.size)
 
         val ids = services.map { it.id }.toSet()
         assertTrue(ids.contains(DefaultServicesRepository.ID_CHATGPT))
@@ -28,6 +28,8 @@ class DefaultServicesRepositoryTest {
         assertTrue(ids.contains(DefaultServicesRepository.ID_GROK))
         assertTrue(ids.contains(DefaultServicesRepository.ID_GEMINI))
         assertTrue(ids.contains(DefaultServicesRepository.ID_PERPLEXITY))
+        assertTrue(ids.contains(DefaultServicesRepository.ID_META))
+        assertTrue(ids.contains(DefaultServicesRepository.ID_LUMO))
 
         for (service in services) {
             assertTrue(service.name.isNotBlank())
@@ -50,9 +52,9 @@ class DefaultServicesRepositoryTest {
         )
 
         val seededCount = repo.seedIfEmpty()
-        assertEquals(6, seededCount)
-        assertEquals(6, serviceDao.inserted.size)
-        assertEquals(6, sessionDao.inserted.size)
+        assertEquals(8, seededCount)
+        assertEquals(8, serviceDao.inserted.size)
+        assertEquals(8, sessionDao.inserted.size)
 
         assertEquals("chatgpt", storage.getActiveServiceId())
         assertNotNull(storage.getActiveSessionId())
@@ -70,7 +72,13 @@ class DefaultServicesRepositoryTest {
         // Running again when already populated should return 0
         val secondSeed = repo.seedIfEmpty()
         assertEquals(0, secondSeed)
-        assertEquals(6, serviceDao.inserted.size)
+        assertEquals(8, serviceDao.inserted.size)
+
+        // Backfill missing canonical services on upgrades (e.g., existing 6-service installs)
+        serviceDao.inserted.removeAll { it.id == DefaultServicesRepository.ID_META || it.id == DefaultServicesRepository.ID_LUMO }
+        val upgradeSeed = repo.seedIfEmpty()
+        assertEquals(2, upgradeSeed)
+        assertEquals(8, serviceDao.inserted.size)
     }
 
     private fun createDummyPrefs(): SharedPreferences {

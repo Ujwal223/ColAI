@@ -1,4 +1,4 @@
-<p><b>ColAI</b> is an open-source Android workspace built to run multiple independent accounts on ChatGPT, Claude, Gemini, DeepSeek, Grok, and Perplexity simultaneously without cross-account tracking or session resets.</p>
+<p><b>ColAI</b> is an open-source Android workspace built to run multiple independent accounts on ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Meta AI, and Proton Lumo simultaneously without cross-account tracking or session resets.</p>
 
 <p><b>The Problem:</b> Standard mobile browsers share cookies and storage across tabs. Switching between work, personal, and research accounts on AI platforms forces you to log in and out repeatedly or juggle separate apps.</p>
 

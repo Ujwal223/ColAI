@@ -6,9 +6,9 @@
 
 **Multi-account AI workspace on Android**
 
-An open-source Android workspace built to run multiple independent accounts on ChatGPT, Claude, Gemini, DeepSeek, Grok, and Perplexity simultaneously without cross-account tracking or session resets.
+An open-source Android workspace built to run multiple independent accounts on ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Meta AI, and Proton Lumo simultaneously without cross-account tracking or session resets.
 
-<!-- [![Get from Play](https://img.shields.io/badge/Google_Play-Pending%20Review-414141?style=for-the-badge&logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.ujwal.colai) --> 
+[![Get it on Uptodown](https://img.shields.io/badge/Uptodown-Download-00AAD5?style=for-the-badge)](https://colai.en.uptodown.com/android)
 [![License](https://img.shields.io/badge/License-Apache%202.0-24292e.svg?style=for-the-badge)](LICENSE.md)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84.svg?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com)
 [![Release](https://img.shields.io/github/v/release/Ujwal223/ColAI?style=for-the-badge&color=0969da)](https://github.com/Ujwal223/ColAI/releases)
@@ -71,15 +71,15 @@ Each account runs inside an isolated **Mozilla GeckoView container** (`contextId
       <ul>
         <li><b>Any web tool</b>: Add custom AI platforms or internal LLM endpoints</li>
         <li><b>Integrated logo tools</b>: Import via file or URL with 90° rotation and square cropping</li>
-        <li><b>Instant presets</b>: Pre-configured for ChatGPT, Claude, Gemini, DeepSeek, Grok, and Perplexity</li>
+        <li><b>Instant presets</b>: Pre-configured for ChatGPT, Claude, Gemini, DeepSeek, Grok, Perplexity, Meta AI, and Proton Lumo</li>
       </ul>
     </td>
     <td width="50%">
-      <h3>Home Screen Widgets</h3>
+      <h3>AI Arena</h3>
       <ul>
-        <li><b>Quick Access (2x2)</b>: Voice dictation and search shortcuts</li>
-        <li><b>Bento Medium (4x2)</b>: Deep links directly into your selected account session</li>
-        <li><b>Anti-banner blocker</b>: Suppresses intrusive mobile app install banners</li>
+        <li><b>Side-by-side comparison</b>: Send one prompt to up to 5 top AI models at once</li>
+        <li><b>Zero API keys required</b>: Compare live streaming responses without paid subscriptions</li>
+        <li><b>Built for faster answers</b>: Toggle models on the fly and get the best reply in seconds</li>
       </ul>
     </td>
   </tr>
@@ -87,26 +87,11 @@ Each account runs inside an isolated **Mozilla GeckoView container** (`contextId
 
 ---
 
-## Architecture
-
-ColAI is built natively for Android using standard components:
-
-| Layer | Implementation | Purpose |
-| :--- | :--- | :--- |
-| **User Interface** | Jetpack Compose | Declarative UI, Cupertino styling, fluid layout cards |
-| **Web Engine** | Mozilla GeckoView | Sandboxed tab contexts (`contextId`), standards compliance |
-| **Local Storage** | AndroidX Room (SQLite) | Relational storage for services, sessions, and configuration |
-| **Security** | AndroidX Security Crypto | Keystore-backed MasterKey and AES-256 encryption |
-| **Concurrency** | Kotlin Coroutines & Flow | Asynchronous I/O and reactive state pipelines |
-| **Widgets** | Android AppWidgetProvider | Native home screen widgets with deep link intents |
-
----
-
 ## Quick Start
 
 ### Installation
 
-- **Google Play**: [Get ColAI on Google Play](https://play.google.com/store/apps/details?id=com.ujwal.colai)
+- **Uptodown**: [Get ColAI on Uptodown](https://colai.en.uptodown.com/android)
 - **Direct APK**: Download the latest release from [GitHub Releases](https://github.com/Ujwal223/ColAI/releases)
 
 ### Building from Source

@@ -78,7 +78,7 @@ fun CupertinoBackupOptionsDialog(
     var includeSecurity by remember { mutableStateOf(true) }
     var includePreferences by remember { mutableStateOf(true) }
 
-    val cardBg = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF9F9FB)
+    val cardBg = if (isDark) Color(0xFF16171B) else Color(0xFFFAF8F3)
     val cardBorder = if (isDark) Color(0x33FFFFFF) else Color(0x18000000)
     val textColor = if (isDark) Color.White else Color.Black
     val inputBg = if (isDark) Color(0x28FFFFFF) else Color(0x14000000)
@@ -338,7 +338,7 @@ fun CupertinoRestoreDialog(
     var restoreSecurity by remember { mutableStateOf(true) }
     var restorePreferences by remember { mutableStateOf(true) }
 
-    val cardBg = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF9F9FB)
+    val cardBg = if (isDark) Color(0xFF16171B) else Color(0xFFFAF8F3)
     val cardBorder = if (isDark) Color(0x33FFFFFF) else Color(0x18000000)
     val textColor = if (isDark) Color.White else Color.Black
     val inputBg = if (isDark) Color(0x28FFFFFF) else Color(0x14000000)

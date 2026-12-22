@@ -7,6 +7,8 @@ import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
+import java.util.Collections
+import java.util.IdentityHashMap
 
 /**
  * Manages an LRU pool of containerized [GeckoSession] instances.
@@ -28,7 +30,20 @@ class GeckoSessionPool(
 ) {
     companion object {
         private const val TAG = "GeckoSessionPool"
-        const val MAX_POOL_CAPACITY = 5
+        const val MAX_POOL_CAPACITY = 10
+
+        internal fun resolveUserAgent(
+            sessionId: String,
+            targetUrl: String?,
+            isDesktopMode: Boolean = false
+        ): String {
+            // Keep AI Arena guest sessions on the existing iOS Safari UA so Arena adapters are untouched
+            return if (sessionId.startsWith("arena_")) {
+                UserAgentGenerator.APPLE_SAFARI_MOBILE_DEFAULT
+            } else {
+                UserAgentGenerator.getOptimizedUserAgent(targetUrl, isDesktopMode)
+            }
+        }
 
         @Volatile
         private var instance: GeckoSessionPool? = null
@@ -55,7 +70,10 @@ class GeckoSessionPool(
     )
 
     private val pool = LinkedHashMap<String, PooledSession>(maxCapacity, 0.75f, true)
+    private val deadSessions: MutableSet<GeckoSession> =
+        Collections.synchronizedSet(Collections.newSetFromMap(IdentityHashMap()))
     private var activeSessionId: String? = null
+    private var activeSessionIds: Set<String> = emptySet()
 
     /**
      * Retrieves an existing session for [sessionId], or creates and initializes
@@ -78,10 +96,14 @@ class GeckoSessionPool(
         require(contextId.isNotBlank()) { "contextId must not be blank" }
 
         val existing = pool[sessionId]
-        if (existing != null && existing.session.isOpen) {
-            existing.lastAccessedAt = System.currentTimeMillis()
-            Log.d(TAG, "Reusing existing container session for sessionId: $sessionId (contextId: $contextId)")
-            return existing.session
+        if (existing != null) {
+            if (existing.contextId == contextId && existing.session.isOpen && !isSessionDead(existing.session)) {
+                existing.lastAccessedAt = System.currentTimeMillis()
+                Log.d(TAG, "Reusing existing container session for sessionId: $sessionId (contextId: $contextId)")
+                return existing.session
+            }
+            // Evict dead, closed, or context-mismatched session so a fresh GeckoSession opens.
+            closeSession(sessionId)
         }
 
         // Evict LRU session if pool reached capacity
@@ -91,7 +113,7 @@ class GeckoSessionPool(
 
         Log.i(TAG, "Creating new GeckoSession for sessionId: $sessionId with container contextId: $contextId")
 
-        val userAgent = UserAgentGenerator.getOptimizedUserAgent(targetUrl, isDesktopMode)
+        val userAgent = resolveUserAgent(sessionId, targetUrl, isDesktopMode)
         val viewportMode = if (isDesktopMode) {
             GeckoSessionSettings.VIEWPORT_MODE_DESKTOP
         } else {
@@ -103,18 +125,27 @@ class GeckoSessionPool(
             GeckoSessionSettings.USER_AGENT_MODE_MOBILE
         }
 
+        val displayMode = if (sessionId.startsWith("arena_")) {
+            GeckoSessionSettings.DISPLAY_MODE_STANDALONE
+        } else {
+            GeckoSessionSettings.DISPLAY_MODE_BROWSER
+        }
+
         val settings = GeckoSessionSettings.Builder()
             .contextId(contextId)
             .usePrivateMode(false)
             .useTrackingProtection(false)
+            .displayMode(displayMode)
             .viewportMode(viewportMode)
             .userAgentMode(userAgentMode)
             .userAgentOverride(userAgent)
             .suspendMediaWhenInactive(true)
+            .fullAccessibilityTree(false)
             .allowJavascript(true)
             .build()
 
         val session = GeckoSession(settings)
+        attachDeathWatcher(session)
         try {
             val delegate = GeckoPromptDelegateRegistry.createDelegate(ColAIApp.instance)
             session.promptDelegate = delegate
@@ -164,6 +195,7 @@ class GeckoSessionPool(
     @Synchronized
     fun setActiveSession(sessionId: String) {
         activeSessionId = sessionId
+        activeSessionIds = setOf(sessionId)
         for ((id, pooled) in pool) {
             if (id == sessionId) {
                 pooled.session.setActive(true)
@@ -177,11 +209,72 @@ class GeckoSessionPool(
     }
 
     /**
-     * Checks if a session for [sessionId] exists and is open.
+     * Keeps multiple [sessionIds] active simultaneously (used by AI Arena Mode so
+     * parallel SSE responses are not throttled in background containers).
+     */
+    @Synchronized
+    fun setSessionsActive(sessionIds: Set<String>) {
+        activeSessionIds = sessionIds
+        val now = System.currentTimeMillis()
+        for ((id, pooled) in pool) {
+            if (id in sessionIds) {
+                pooled.session.setActive(true)
+                pooled.session.setPriorityHint(GeckoSession.PRIORITY_HIGH)
+                pooled.lastAccessedAt = now
+            } else {
+                pooled.session.setActive(false)
+                pooled.session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT)
+            }
+        }
+    }
+
+    /**
+     * Checks if a session for [sessionId] exists, is open, and has a live content process.
      */
     @Synchronized
     fun hasSession(sessionId: String): Boolean {
-        return pool[sessionId]?.session?.isOpen == true
+        val pooled = pool[sessionId] ?: return false
+        return pooled.session.isOpen && !isSessionDead(pooled.session)
+    }
+
+    fun isSessionDead(session: GeckoSession?): Boolean {
+        return session != null && deadSessions.contains(session)
+    }
+
+    /**
+     * Attaches a minimal ContentDelegate that detects content process death (`onKill` / `onCrash`)
+     * on inactive/preloaded sessions so dead sessions are evicted rather than reused blank.
+     */
+    fun attachDeathWatcher(session: GeckoSession) {
+        session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onKill(target: GeckoSession) {
+                evictDeadSession(target)
+            }
+
+            override fun onCrash(target: GeckoSession) {
+                evictDeadSession(target)
+            }
+        }
+    }
+
+    @Synchronized
+    fun evictDeadSession(session: GeckoSession) {
+        deadSessions.add(session)
+        val matchingId = pool.entries.firstOrNull { it.value.session === session }?.key
+        if (matchingId != null) {
+            Log.w(TAG, "Evicting killed/crashed GeckoSession for sessionId: $matchingId")
+            pool.remove(matchingId)
+            if (activeSessionId == matchingId) {
+                activeSessionId = null
+            }
+        }
+        try {
+            if (session.isOpen) {
+                session.close()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Error closing dead GeckoSession", e)
+        }
     }
 
     /**
@@ -237,6 +330,24 @@ class GeckoSessionPool(
     }
 
     /**
+     * Closes any pooled non-Arena session whose active container contextId no longer
+     * matches [expectedContextIds] (e.g., after toggling Share Session Cookies).
+     */
+    @Synchronized
+    fun evictSessionsWithMismatchedContext(expectedContextIds: Map<String, String>) {
+        val toClose = pool.entries
+            .filter { (sessionId, pooled) ->
+                !sessionId.startsWith("arena_") &&
+                    expectedContextIds[sessionId]?.let { it != pooled.contextId } == true
+            }
+            .map { it.key }
+        for (sessionId in toClose) {
+            Log.i(TAG, "Closing context-mismatched pooled session: $sessionId")
+            closeSession(sessionId)
+        }
+    }
+
+    /**
      * Closes all active sessions in the pool.
      */
     @Synchronized
@@ -259,7 +370,8 @@ class GeckoSessionPool(
      * Evicts the oldest session that is NOT the currently active session.
      */
     private fun evictOldestInactiveSession() {
-        val candidate = pool.entries.firstOrNull { it.key != activeSessionId }
+        val candidate = pool.entries.firstOrNull { it.key != activeSessionId && it.key !in activeSessionIds }
+            ?: pool.entries.firstOrNull { it.key != activeSessionId }
         if (candidate != null) {
             Log.i(TAG, "Evicting LRU background session for sessionId: ${candidate.key}")
             try {

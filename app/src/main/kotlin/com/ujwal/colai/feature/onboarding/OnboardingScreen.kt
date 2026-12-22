@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,13 +66,16 @@ import com.ujwal.colai.core.ui.components.CupertinoActiveBlue
 import com.ujwal.colai.core.ui.components.CupertinoSwitch
 import com.ujwal.colai.feature.about.ColAILogoIcon
 import com.ujwal.colai.util.rememberHaptics
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
  * Modern Apple HIG-inspired OnboardingScreen:
- * - 2-step refined flow:
+ * - 4-step refined flow:
  *   1. Welcome: App icon with specular glow, headline, and feature benefit cards.
- *   2. Permissions: Privacy-first notification permission prompt with live grant status.
+ *   2. Shared SSO preferences.
+ *   3. Permissions: Privacy-first notification permission prompt with live grant status.
+ *   4. Optional supported-link defaults setup.
  * - Dynamic pill progress indicators and authentic iOS tactile button feedback.
  */
 @Composable
@@ -84,7 +88,14 @@ fun OnboardingScreen(
     val scope = rememberCoroutineScope()
     val storage = remember { EncryptedStorage.getInstance(context) }
 
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 3 })
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
+    var isContinueEnabled by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pagerState.settledPage) {
+        isContinueEnabled = false
+        delay(2_000)
+        isContinueEnabled = true
+    }
 
     var hasNotificationPermission by remember {
         mutableStateOf(
@@ -146,6 +157,10 @@ fun OnboardingScreen(
                             }
                         }
                     )
+                    3 -> OpenLinksSetupPage(
+                        isDarkTheme = true,
+                        onOpenSettings = { openColAiLinkSettings(context) }
+                    )
                 }
             }
 
@@ -162,7 +177,7 @@ fun OnboardingScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    repeat(3) { index ->
+                    repeat(4) { index ->
                         val isCurrent = pagerState.currentPage == index
                         val width by animateDpAsState(
                             targetValue = if (isCurrent) 24.dp else 8.dp,
@@ -187,26 +202,31 @@ fun OnboardingScreen(
 
                 // Continue / Get Started Action Button
                 Button(
+                    enabled = isContinueEnabled,
                     onClick = {
+                        isContinueEnabled = false
                         haptics.impactLight()
-                        if (pagerState.currentPage < 2) {
+                        if (pagerState.settledPage < 3) {
                             scope.launch {
-                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                pagerState.animateScrollToPage(pagerState.settledPage + 1)
                             }
                         } else {
                             storage.setOnboardingCompleted(true)
+                            storage.setOpenLinksPromptSeen(true)
                             onFinish()
                         }
                     },
                     shape = RoundedCornerShape(30.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.White,
-                        contentColor = Color.Black
+                        contentColor = Color.Black,
+                        disabledContainerColor = Color(0xFF555555),
+                        disabledContentColor = Color.White.copy(alpha = 0.6f)
                     ),
                     modifier = Modifier.height(48.dp)
                 ) {
                     Text(
-                        text = if (pagerState.currentPage == 2) "Get Started" else "Continue",
+                        text = if (pagerState.currentPage == 3) "Get Started" else "Continue",
                         style = MaterialTheme.typography.bodyLarge.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp
@@ -377,7 +397,7 @@ private fun SharedCookiesPage(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Share Personal Cookies",
+                        text = "Share SSO Login",
                         style = MaterialTheme.typography.bodyLarge.copy(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 16.sp

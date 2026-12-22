@@ -70,11 +70,11 @@ val CupertinoDestructiveRed = Color(0xFFFF3B30)
 val CupertinoSystemGrey = Color(0xFF8E8E93)
 val CupertinoSystemGrey2 = Color(0xFFAEAEB2)
 val CupertinoSystemGrey5 = Color(0xFFE5E5EA)
-val CupertinoSystemGrey6 = Color(0xFFF2F2F7)
-val CupertinoDarkCard = Color(0xFF1C1C1E)
-val CupertinoDarkCardElevated = Color(0xFF2C2C2E)
-val CupertinoDarkBg = Color(0xFF121212)
-val CupertinoLightBg = Color(0xFFF2F2F7)
+val CupertinoSystemGrey6 = Color(0xFFF4F1EA)
+val CupertinoDarkCard = Color(0xFF16171B)
+val CupertinoDarkCardElevated = Color(0xFF1C1E24)
+val CupertinoDarkBg = Color(0xFF111215)
+val CupertinoLightBg = Color(0xFFF4F1EA)
 
 /**
  * Standard iOS Cupertino Navigation Bar (44dp - 50dp height).
@@ -141,7 +141,8 @@ fun CupertinoFormSection(
     isDark: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val isHighContrast = com.ujwal.colai.core.ui.theme.LocalContrastLevel.current == "high"
+    val isHighContrast = com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast
+    val mutedTextColor = com.ujwal.colai.core.ui.theme.ColAITheme.secondaryTextColor(isDark)
 
     Column(
         modifier = modifier
@@ -156,22 +157,14 @@ fun CupertinoFormSection(
                     fontSize = 13.sp,
                     letterSpacing = (-0.1).sp
                 ),
-                color = CupertinoSystemGrey,
+                color = mutedTextColor,
                 modifier = Modifier.padding(start = 16.dp, bottom = 6.dp)
             )
         }
 
-        val cardBg = if (isDark) {
-            if (isHighContrast) Color(0xFF141416) else CupertinoDarkCard
-        } else {
-            Color.White
-        }
-        val borderLine = if (isDark) {
-            if (isHighContrast) Color(0x44FFFFFF) else Color(0x22FFFFFF)
-        } else {
-            if (isHighContrast) Color(0x28000000) else Color(0x14000000)
-        }
-        val borderWidth = if (isHighContrast) 1.dp else 0.5.dp
+        val cardBg = com.ujwal.colai.core.ui.theme.ColAITheme.cardSurface(isDark)
+        val borderLine = com.ujwal.colai.core.ui.theme.ColAITheme.cardBorderColor(isDark)
+        val borderWidth = if (isHighContrast) 1.25.dp else 0.5.dp
 
         Box(
             modifier = Modifier
@@ -194,7 +187,7 @@ fun CupertinoFormSection(
                     fontSize = 12.sp,
                     lineHeight = 16.sp
                 ),
-                color = CupertinoSystemGrey,
+                color = mutedTextColor,
                 modifier = Modifier.padding(start = 16.dp, top = 6.dp)
             )
         }
@@ -215,12 +208,8 @@ fun CupertinoFormRow(
     child: @Composable () -> Unit
 ) {
     val haptics = rememberHaptics()
-    val isHighContrast = com.ujwal.colai.core.ui.theme.LocalContrastLevel.current == "high"
-    val dividerColor = if (isDark) {
-        if (isHighContrast) Color(0x33FFFFFF) else Color(0x18FFFFFF)
-    } else {
-        if (isHighContrast) Color(0x24000000) else Color(0x14000000)
-    }
+    val isHighContrast = com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast
+    val dividerColor = com.ujwal.colai.core.ui.theme.ColAITheme.dividerColor(isDark)
 
     Column(
         modifier = modifier
@@ -283,14 +272,14 @@ fun <T> CupertinoSlidingSegmentedControl(
     isDark: Boolean = true
 ) {
     val haptics = rememberHaptics()
-    val isHighContrast = com.ujwal.colai.core.ui.theme.LocalContrastLevel.current == "high"
+    val isHighContrast = com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast
     val containerBg = if (isDark) {
-        if (isHighContrast) Color(0xFF222224) else Color(0xFF2C2C2E)
+        if (isHighContrast) Color(0xFF16171D) else Color(0xFF23252E)
     } else {
-        Color(0xFFE5E5EA)
+        if (isHighContrast) Color(0xFFDAD5C9) else Color(0xFFEAE6DC)
     }
     val pillBg = if (isDark) {
-        if (isHighContrast) Color(0xFF7C7C80) else Color(0xFF636366)
+        if (isHighContrast) CupertinoActiveBlue else Color(0xFF3E4150)
     } else {
         Color.White
     }
@@ -301,6 +290,15 @@ fun <T> CupertinoSlidingSegmentedControl(
             .height(34.dp)
             .clip(RoundedCornerShape(9.dp))
             .background(containerBg)
+            .then(
+                if (isHighContrast) {
+                    Modifier.border(
+                        width = 1.dp,
+                        color = com.ujwal.colai.core.ui.theme.ColAITheme.cardBorderColor(isDark),
+                        shape = RoundedCornerShape(9.dp)
+                    )
+                } else Modifier
+            )
             .padding(2.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
@@ -333,8 +331,8 @@ fun <T> CupertinoSlidingSegmentedControl(
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         fontSize = 13.sp
                     ),
-                    color = if (isSelected) (if (isDark) Color.White else Color.Black)
-                    else (if (isDark) Color.White.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.7f))
+                    color = if (isSelected) (if (isDark) Color.White else Color(0xFF18181B))
+                    else (if (isDark) Color.White.copy(alpha = if (isHighContrast) 0.95f else 0.78f) else Color(0xFF18181B).copy(alpha = if (isHighContrast) 0.95f else 0.75f))
                 )
             }
         }
@@ -348,11 +346,14 @@ fun <T> CupertinoSlidingSegmentedControl(
 fun CupertinoSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val haptics = rememberHaptics()
+    val isHighContrast = com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast
     Switch(
         checked = checked,
+        enabled = enabled,
         onCheckedChange = {
             haptics.selection()
             onCheckedChange(it)
@@ -362,8 +363,8 @@ fun CupertinoSwitch(
             checkedThumbColor = Color.White,
             checkedTrackColor = CupertinoActiveBlue,
             uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = Color(0x38787880),
-            uncheckedBorderColor = Color.Transparent,
+            uncheckedTrackColor = if (isHighContrast) Color(0x70787880) else Color(0x38787880),
+            uncheckedBorderColor = if (isHighContrast) Color(0x558E8E93) else Color.Transparent,
             checkedBorderColor = Color.Transparent
         )
     )
@@ -392,8 +393,15 @@ fun CupertinoActionSheetDialog(
     isDark: Boolean = true
 ) {
     val haptics = rememberHaptics()
-    val cardBg = if (isDark) Color(0xE6252525) else Color(0xF2F2F2F2)
-    val dividerColor = if (isDark) Color(0x2EFFFFFF) else Color(0x22000000)
+    val isHighContrast = com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast
+    val cardBg = if (isDark) {
+        if (isHighContrast) Color(0xFF121318) else Color(0xF01C1E24)
+    } else {
+        if (isHighContrast) Color.White else Color(0xF5FAF8F3)
+    }
+    val dividerColor = com.ujwal.colai.core.ui.theme.ColAITheme.dividerColor(isDark)
+    val borderColor = com.ujwal.colai.core.ui.theme.ColAITheme.cardBorderColor(isDark)
+    val mutedTextColor = com.ujwal.colai.core.ui.theme.ColAITheme.secondaryTextColor(isDark)
 
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -426,6 +434,10 @@ fun CupertinoActionSheetDialog(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(cardBg)
+                        .then(
+                            if (isHighContrast) Modifier.border(1.25.dp, borderColor, RoundedCornerShape(14.dp))
+                            else Modifier
+                        )
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -445,7 +457,7 @@ fun CupertinoActionSheetDialog(
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 13.sp
                                         ),
-                                        color = CupertinoSystemGrey,
+                                        color = mutedTextColor,
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -456,7 +468,7 @@ fun CupertinoActionSheetDialog(
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             fontSize = 12.sp
                                         ),
-                                        color = CupertinoSystemGrey,
+                                        color = mutedTextColor,
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -500,6 +512,10 @@ fun CupertinoActionSheetDialog(
                         .height(56.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(cardBg)
+                        .then(
+                            if (isHighContrast) Modifier.border(1.25.dp, borderColor, RoundedCornerShape(14.dp))
+                            else Modifier
+                        )
                         .clickable {
                             haptics.selection()
                             onDismissRequest()
@@ -537,8 +553,14 @@ fun CupertinoAlertDialog(
     content: @Composable (() -> Unit)? = null
 ) {
     val haptics = rememberHaptics()
-    val dialogBg = if (isDark) Color(0xEE2A2A2A) else Color(0xEEF8F8F8)
-    val dividerColor = if (isDark) Color(0x33FFFFFF) else Color(0x22000000)
+    val isHighContrast = com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast
+    val dialogBg = if (isDark) {
+        if (isHighContrast) Color(0xFF121318) else Color(0xF21C1E24)
+    } else {
+        if (isHighContrast) Color.White else Color(0xF5FAF8F3)
+    }
+    val dividerColor = com.ujwal.colai.core.ui.theme.ColAITheme.dividerColor(isDark)
+    val borderColor = com.ujwal.colai.core.ui.theme.ColAITheme.cardBorderColor(isDark)
 
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -555,6 +577,10 @@ fun CupertinoAlertDialog(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(dialogBg)
+                    .then(
+                        if (isHighContrast) Modifier.border(1.25.dp, borderColor, RoundedCornerShape(14.dp))
+                        else Modifier
+                    )
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),

@@ -35,6 +35,18 @@ class GeckoSessionPoolTest {
 
     @Test
     fun testPoolConstants() {
-        assertEquals(5, GeckoSessionPool.MAX_POOL_CAPACITY)
+        assertEquals(10, GeckoSessionPool.MAX_POOL_CAPACITY)
+    }
+
+    @Test
+    fun testArenaSessionsPreserveSafariUaWhileStandardSessionsUseIosFirefox() {
+        assertEquals(
+            UserAgentGenerator.APPLE_SAFARI_MOBILE_DEFAULT,
+            GeckoSessionPool.resolveUserAgent("arena_guest_chatgpt", "https://chatgpt.com")
+        )
+        assertEquals(
+            UserAgentGenerator.FIREFOX_IOS_DEFAULT,
+            GeckoSessionPool.resolveUserAgent("personal-session-uuid", "https://chatgpt.com")
+        )
     }
 }

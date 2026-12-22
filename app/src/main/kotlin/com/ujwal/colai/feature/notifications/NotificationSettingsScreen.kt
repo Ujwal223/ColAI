@@ -81,7 +81,7 @@ fun NotificationSettingsScreen(
         hasNotificationPermission = isGranted
     }
 
-    val scaffoldBg = if (isDarkTheme) CupertinoDarkBg else CupertinoLightBg
+    val scaffoldBg = com.ujwal.colai.core.ui.theme.ColAITheme.screenBackground(isDarkTheme)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),

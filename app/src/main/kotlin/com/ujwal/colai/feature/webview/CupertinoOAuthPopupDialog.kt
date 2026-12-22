@@ -40,9 +40,9 @@ fun CupertinoOAuthPopupOverlay(
 ) {
     BackHandler(onBack = onDismissRequest)
 
-    val textPrimary = if (isDark) Color(0xFFFFFFFF) else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val topBarBg = if (isDark) Color(0xEE1E222A) else Color(0xF4FFFFFF)
+    val textPrimary = if (isDark) Color(0xFFF5F5F7) else Color(0xFF18181B)
+    val textSecondary = if (isDark) Color(0xFF9899A2) else Color(0xFF6E6D68)
+    val topBarBg = if (isDark) Color(0xEE16171B) else Color(0xF5FAF8F3)
 
     Surface(
         modifier = modifier

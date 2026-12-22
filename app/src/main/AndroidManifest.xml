@@ -10,12 +10,13 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_SET_ORIGIN" />
 
     <application
         android:name=".ColAIApp"
         android:label="ColAI"
-        android:icon="@mipmap/launcher_icon"
-        android:roundIcon="@mipmap/launcher_icon"
+        android:icon="@mipmap/ic_colai_launcher"
+        android:roundIcon="@mipmap/ic_colai_launcher"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:networkSecurityConfig="@xml/network_security_config"
@@ -70,6 +71,13 @@
                 <!-- Perplexity -->
                 <data android:host="perplexity.ai" />
                 <data android:host="www.perplexity.ai" />
+
+                <!-- Meta AI -->
+                <data android:host="meta.ai" />
+                <data android:host="www.meta.ai" />
+
+                <!-- Proton Lumo -->
+                <data android:host="lumo.proton.me" />
             </intent-filter>
 
             <!-- App Links (Auto-verified HTTPS) -->
@@ -106,6 +114,13 @@
                 <!-- Perplexity -->
                 <data android:host="perplexity.ai" />
                 <data android:host="www.perplexity.ai" />
+
+                <!-- Meta AI -->
+                <data android:host="meta.ai" />
+                <data android:host="www.meta.ai" />
+
+                <!-- Proton Lumo -->
+                <data android:host="lumo.proton.me" />
             </intent-filter>
 
             <!-- Custom Scheme Deep Linking (colai://) -->

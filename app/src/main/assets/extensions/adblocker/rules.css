@@ -1,6 +1,6 @@
-/* ColAI Shield - High-Performance Cosmetic and Annoyance Blocking Rules */
+/* ColAI Shield - Provider UI Cleanup, Smart App Banners & Curated EasyList / EasyList Cookie Rules */
 
-/* Cookie & Consent Notices */
+/* 1. Curated EasyList Cookie & GDPR Consent Overlays */
 #onetrust-consent-sdk,
 #onetrust-banner-sdk,
 .onetrust-pc-dark,
@@ -9,6 +9,19 @@
 #cookie-notice,
 .cookie-notice,
 #cookie-law-info-bar,
+#CookieConsent,
+#CookieConsentBanner,
+#CookieConsentContainer,
+#ConsentBanner,
+#ConsentCookie,
+#CybotCookiebotDialog,
+#CybotCookiebotDialogBodyUnderlay,
+.cky-consent-container,
+.cky-modal,
+.cky-notice,
+.iubenda-cs-container,
+.klaro .cookie-modal,
+.klaro .cookie-notice,
 .cc-banner,
 .cc-window,
 .osano-cm-window,
@@ -19,9 +32,21 @@
 .truste_box_overlay,
 #truste-consent-track,
 .usercentrics-root,
+.fc-consent-root,
+[id^="sp_message_container"],
 div[data-nosnippet="async"][id*="cookie"],
 div[aria-label*="cookie consent" i],
-div[aria-label*="manage cookies" i] {
+div[aria-label*="manage cookies" i],
+div[aria-label*="cookie settings" i],
+[class*="cookie-consent" i],
+[class*="cookie-banner" i],
+[class*="consent-banner" i],
+[id*="cookie-consent" i],
+[id*="cookie-banner" i],
+[id*="consent-banner" i],
+#termly-code-snippet-support,
+#cmplz-cookiebanner-container,
+.cmplz-cookiebanner {
   display: none !important;
   visibility: hidden !important;
   height: 0 !important;
@@ -30,34 +55,137 @@ div[aria-label*="manage cookies" i] {
   pointer-events: none !important;
 }
 
-/* Mobile App Nag & Install Banners */
-/* ChatGPT install/mobile app banners */
-[data-testid*="mobile-banner"],
-[data-testid*="download-banner"],
-[data-testid*="app-banner"],
+/* 2. Curated EasyList General Ad Containers */
+ins.adsbygoogle,
+.adsbygoogle-box,
+.adsbygoogle-wrapper,
+[id^="google_ads_iframe_"],
+[name^="google_ads_iframe"],
+#google_ads,
+#google_ads_box,
+.google_ads,
+.google_adsense,
+.dfp_ad--outbrain,
+[id^="taboola-"],
+.OUTBRAIN {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  max-height: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 3. ChatGPT: Upgrade header pill & inline no-auth login upsell banner */
+button[class*="text-text-header-upgrade"],
+button[class*="background-header-upgrade"],
+section[data-beacon-id="no_auth_login_upsell_banner"],
+section[data-conversation-inline-beacon][data-beacon-id*="login_upsell"] {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  max-height: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 4. Claude: "Free plan | Upgrade" header pill */
+a[href*="/upgrade?from=header_pill_plans"],
+p:has(> a[href*="/upgrade?from=header_pill_plans"]) {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  max-height: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 5. Gemini: Sign-in promo banner, iOS app upsell banner, Upgrade link & "Get App" download button */
+section.gem-banner-container,
+gem-banner,
+chat-app-banners,
+get-app-banner,
+.app-upsell-banner,
+.get-app-banner,
+[data-test-id="get-app-banner"],
+[data-test-id="gem-banner-description-input"],
+a[data-test-id="bard-g1-dynamic-upsell-menu-button"],
+[data-test-id="bard-g1-dynamic-upsell-menu-button"],
+a[href*="one.google.com/ai"][href*="utm_source=gemini"],
+gem-button:has(mat-icon[fonticon="download"]),
+button:has(mat-icon[fonticon="download"]),
+button[jslog^="207886"] {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  max-height: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 6. Perplexity: "Open in App" pill */
+div.animate-in:has(> button use[href*="pplx-icon-custom-brand-apple"]),
+button:has(use[href*="pplx-icon-custom-brand-apple"]) {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  max-height: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 7. Grok: "View in the Grok app" + "Open Grok" banner */
+div:has(> div > button[aria-label="Dismiss open-in-app banner"]):not(body):not(html):not(main):not(#root):not(#grok-app),
+div:has(> button[aria-label="Dismiss open-in-app banner"]):not(body):not(html):not(main):not(#root):not(#grok-app) {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  max-height: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 8. Meta AI: app install banner */
+[data-testid="app-install-banner"],
+[data-slot="app-install-banner"] {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  max-height: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* 9. Universal "Switch to App" / "Open in App" / "Download App" Banners & Store Redirects */
+[data-testid*="mobile-banner" i],
+[data-testid*="download-banner" i],
+[data-testid*="app-banner" i],
+[data-testid*="get-app" i],
+[data-testid*="open-in-app" i],
+[data-testid*="app-upsell" i],
+[aria-label*="Get the app" i],
+[aria-label*="Open in app" i],
+[aria-label*="Download app" i],
+[aria-label*="Switch to app" i],
 .mobile-app-promo,
 .DownloadAppBanner,
 .MobileBanner,
-
-/* Claude "Get the app" banners */
-div:has(> a[href*="claude.ai/download"]),
-div:has(> a[href*="play.google.com/store/apps/details?id=com.anthropic.claude"]),
-div:has(> a[href*="apps.apple.com/app/claude"]),
-div[class*="banner"]:has(a[href*="/download"]),
-div[role="banner"]:has(a[href*="/download"]),
-
-/* Grok "View in the Grok app" banners */
-div:has(> a[href*="x.ai/app"]),
-div:has(> a[href*="grok.com/download"]),
-
-/* General smart app banners and store redirects */
-[class*='app-banner']:not(body):not(html):not(main):not(#root),
-[id*='app-banner']:not(body):not(html):not(main):not(#root),
-[class*='mobile-app-banner']:not(body):not(html):not(main):not(#root),
-[class*='app-upsell']:not(body):not(html):not(main):not(#root),
-a[href*='play.google.com/store/apps/details?id=com.openai.chatgpt'],
-a[href*='play.google.com/store/apps/details?id=com.anthropic'],
-a[href*='apps.apple.com/app/chatgpt'] {
+.smartbanner,
+#smartbanner,
+a[href*="play.google.com/store/apps"],
+a[href*="apps.apple.com/app/"],
+a[href*="itunes.apple.com/app/"],
+a[href*="claude.ai/download"],
+a[href*="chatgpt.com/download"],
+a[href*="openai.com/chatgpt/download"],
+a[href*="grok.com/download"],
+a[href*="x.ai/app"],
+a[href*="perplexity.ai/download"],
+a[href*="deepseek.com/download"],
+a[href*="meta.ai/download"],
+a[href*="proton.me/lumo/download"],
+a[href*=".app.link/"],
+a[href*=".onelink.me/"] {
   display: none !important;
   visibility: hidden !important;
   height: 0 !important;

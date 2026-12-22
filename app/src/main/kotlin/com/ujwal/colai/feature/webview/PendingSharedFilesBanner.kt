@@ -43,9 +43,9 @@ fun PendingSharedFilesBanner(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bg = if (isDark) Color(0xEE1E222A) else Color(0xF5FFFFFF)
-    val borderCol = if (isDark) Color(0x33FFFFFF) else Color(0x1F000000)
-    val textPrimary = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val bg = if (isDark) Color(0xEE1C1E24) else Color(0xF5FAF8F3)
+    val borderCol = if (isDark) Color(0x2EFFFFFF) else Color(0x1C000000)
+    val textPrimary = if (isDark) Color(0xFFF5F5F7) else Color(0xFF18181B)
     val accent = if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
 
     val label = if (count > 1) {

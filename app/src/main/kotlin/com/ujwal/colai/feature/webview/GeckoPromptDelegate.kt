@@ -29,7 +29,14 @@ class GeckoPromptDelegate(
     private val onPermissionRequest: (
         permissions: Array<String>,
         onResult: (Boolean) -> Unit
-    ) -> Unit
+    ) -> Unit,
+    private val onChoicePromptRequest: (
+        title: String?,
+        labels: List<String>,
+        selectedIndices: Set<Int>,
+        isMultiple: Boolean,
+        onResult: (List<Int>?) -> Unit
+    ) -> Unit = { _, _, _, _, onResult -> onResult(null) }
 ) : PromptDelegate, PermissionDelegate {
 
     // --- PROMPT DELEGATE (File Pickers, Alerts, Dialogs) ---
@@ -156,13 +163,44 @@ class GeckoPromptDelegate(
         session: GeckoSession,
         prompt: PromptDelegate.ChoicePrompt
     ): GeckoResult<PromptDelegate.PromptResponse> {
-        // Fallback for native select dropdowns
-        val firstChoice = prompt.choices?.firstOrNull()
-        return if (firstChoice != null) {
-            GeckoResult.fromValue(prompt.confirm(firstChoice))
-        } else {
-            GeckoResult.fromValue(prompt.dismiss())
+        val flattened = mutableListOf<PromptDelegate.ChoicePrompt.Choice>()
+        fun collect(items: Array<PromptDelegate.ChoicePrompt.Choice>?) {
+            items?.forEach { item ->
+                if (item.items != null && item.items!!.isNotEmpty()) {
+                    collect(item.items)
+                } else if (!item.separator && !item.disabled && !item.label.isNullOrBlank()) {
+                    flattened.add(item)
+                }
+            }
         }
+        collect(prompt.choices)
+
+        if (flattened.isEmpty()) {
+            return GeckoResult.fromValue(prompt.dismiss())
+        }
+
+        val labels = flattened.map { it.label ?: "" }
+        val selectedIndices = flattened.indices.filter { flattened[it].selected }.toSet()
+        val isMultiple = prompt.type == PromptDelegate.ChoicePrompt.Type.MULTIPLE
+        val result = GeckoResult<PromptDelegate.PromptResponse>()
+
+        try {
+            onChoicePromptRequest(prompt.title ?: prompt.message, labels, selectedIndices, isMultiple) { picked ->
+                if (picked == null) {
+                    result.complete(prompt.dismiss())
+                } else if (isMultiple) {
+                    val chosen = picked.mapNotNull { flattened.getOrNull(it) }.toTypedArray()
+                    result.complete(prompt.confirm(chosen))
+                } else {
+                    val chosen = picked.firstOrNull()?.let { flattened.getOrNull(it) }
+                    result.complete(chosen?.let { prompt.confirm(it) } ?: prompt.dismiss())
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error dispatching ChoicePrompt", e)
+            result.complete(prompt.dismiss())
+        }
+        return result
     }
 
     // --- PERMISSION DELEGATE (Camera, Microphone, Notifications) ---
@@ -226,6 +264,27 @@ class GeckoPromptDelegate(
             else -> {
                 GeckoResult.fromValue(PermissionDelegate.ContentPermission.VALUE_DENY)
             }
+        }
+    }
+
+    override fun onWebAuthnRelatedOriginPrompt(
+        session: GeckoSession,
+        prompt: PromptDelegate.WebAuthnRelatedOriginPrompt
+    ): GeckoResult<PromptDelegate.PromptResponse> {
+        // Gecko already verifies .well-known/webauthn on rpId before raising this prompt.
+        val decision = if (isRelatedOriginAllowed(prompt.origin, prompt.rpId)) {
+            org.mozilla.geckoview.AllowOrDeny.ALLOW
+        } else {
+            org.mozilla.geckoview.AllowOrDeny.DENY
+        }
+        Log.d(TAG, "WebAuthn related origin prompt: origin=${prompt.origin}, rpId=${prompt.rpId}, decision=$decision")
+        return GeckoResult.fromValue(prompt.confirm(decision))
+    }
+
+    companion object {
+        internal fun isRelatedOriginAllowed(origin: String?, rpId: String?): Boolean {
+            val isHttpsOrigin = origin?.startsWith("https://", ignoreCase = true) == true
+            return isHttpsOrigin && !rpId.isNullOrBlank()
         }
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,14 +55,14 @@ fun SupportColAIDialog(
 ) {
     val context = LocalContext.current
     val haptics = rememberHaptics()
-    val isHighContrast = com.ujwal.colai.core.ui.theme.LocalContrastLevel.current == "high"
 
-    val dialogBg = if (isDark) {
-        if (isHighContrast) Color(0xFF141416) else Color(0xFF1C1C1E)
-    } else {
-        if (isHighContrast) Color(0xFFF2F2F7) else Color(0xFFFFFFFF)
+    LaunchedEffect(Unit) {
+        com.ujwal.colai.feature.ad.AdPreloader.prewarm(context)
     }
-    val borderColor = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
+    val isHighContrast = com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast
+
+    val dialogBg = com.ujwal.colai.core.ui.theme.ColAITheme.cardSurface(isDark)
+    val borderColor = com.ujwal.colai.core.ui.theme.ColAITheme.cardBorderColor(isDark)
 
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -78,7 +79,7 @@ fun SupportColAIDialog(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
                     .background(dialogBg)
-                    .border(width = 0.5.dp, color = borderColor, shape = RoundedCornerShape(20.dp))
+                    .border(width = if (isHighContrast) 1.25.dp else 0.5.dp, color = borderColor, shape = RoundedCornerShape(20.dp))
                     .padding(20.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -90,8 +91,8 @@ fun SupportColAIDialog(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA))
-                                .border(0.5.dp, if (isDark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6), CircleShape),
+                                .background(if (isDark) Color(0xFF23252E) else Color(0xFFEAE6DC))
+                                .border(0.5.dp, borderColor, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -190,10 +191,10 @@ fun SupportColAIDialog(
                             shape = RoundedCornerShape(21.dp),
                             border = androidx.compose.foundation.BorderStroke(
                                 1.dp,
-                                if (isDark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6)
+                                borderColor
                             ),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7),
+                                containerColor = if (isDark) Color(0xFF1C1E24) else Color(0xFFF4F1EA),
                                 contentColor = if (isDark) Color.White else Color.Black
                             )
                         ) {

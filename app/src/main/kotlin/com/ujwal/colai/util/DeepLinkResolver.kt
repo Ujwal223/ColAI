@@ -30,6 +30,28 @@ sealed interface DeepLinkTarget {
  */
 object DeepLinkResolver {
 
+    /** Hosts declared in MainActivity's VIEW filters; keep the two lists in sync. */
+    val SUPPORTED_LINK_HOSTS: Set<String> = setOf(
+        "chatgpt.com",
+        "www.chatgpt.com",
+        "chat.openai.com",
+        "claude.ai",
+        "www.claude.ai",
+        "deepseek.com",
+        "chat.deepseek.com",
+        "www.deepseek.com",
+        "grok.com",
+        "www.grok.com",
+        "x.ai",
+        "gemini.google.com",
+        "bard.google.com",
+        "perplexity.ai",
+        "www.perplexity.ai",
+        "meta.ai",
+        "www.meta.ai",
+        "lumo.proton.me"
+    )
+
     const val SCHEME_COLAI = "colai"
 
     const val HOST_WIDGET = "widget"
@@ -47,6 +69,33 @@ object DeepLinkResolver {
     const val EXTRA_ACTION = "extra_action"
 
     private val URL_REGEX = Regex("""https?://[^\s<>"]+""", RegexOption.IGNORE_CASE)
+
+    private val BLOCKED_APP_REDIRECT_SCHEMES = listOf(
+        "intent://",
+        "market://",
+        "itms-apps://",
+        "itms-appss://",
+        "instagram://",
+        "fb://",
+        "fb-messenger://",
+        "fb-story://",
+        "fb-reels://",
+        "threads://",
+        "barcelona://",
+        "metaai://",
+        "meta-ai://",
+        "whatsapp://"
+    )
+
+    /**
+     * Returns true when [url] attempts to hijack navigation into an external app/store
+     * scheme (e.g., intent://, market://, instagram://, fb://, metaai://).
+     */
+    fun isBlockedAppRedirectScheme(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val lower = url.trim().lowercase()
+        return BLOCKED_APP_REDIRECT_SCHEMES.any { lower.startsWith(it) }
+    }
 
     /**
      * Extracts host name from a raw URL string without requiring Android Uri stub in JVM tests.
@@ -68,28 +117,28 @@ object DeepLinkResolver {
      */
     fun resolveServiceIdFromHost(host: String?): String? {
         val normalizedHost = host?.lowercase()?.trim() ?: return null
+        fun matchesDomain(domain: String): Boolean =
+            normalizedHost == domain || normalizedHost.endsWith(".$domain")
+
         return when {
-            normalizedHost.contains("chatgpt.com") ||
-                normalizedHost.contains("chat.openai.com") ||
+            matchesDomain("chatgpt.com") ||
+                matchesDomain("chat.openai.com") ||
                 normalizedHost == "openai.com" ||
                 normalizedHost.endsWith(".openai.com") -> "chatgpt"
 
-            normalizedHost.contains("claude.ai") ||
-                normalizedHost.endsWith(".claude.ai") -> "claude"
+            matchesDomain("claude.ai") -> "claude"
 
-            normalizedHost.contains("deepseek.com") ||
-                normalizedHost.endsWith(".deepseek.com") -> "deepseek"
+            matchesDomain("deepseek.com") -> "deepseek"
 
-            normalizedHost.contains("grok.com") ||
-                normalizedHost.endsWith(".grok.com") ||
-                normalizedHost == "x.ai" ||
-                normalizedHost.endsWith(".x.ai") -> "grok"
+            matchesDomain("grok.com") || matchesDomain("x.ai") -> "grok"
 
-            normalizedHost.contains("gemini.google.com") ||
-                normalizedHost.contains("bard.google.com") -> "gemini"
+            matchesDomain("gemini.google.com") || matchesDomain("bard.google.com") -> "gemini"
 
-            normalizedHost.contains("perplexity.ai") ||
-                normalizedHost.endsWith(".perplexity.ai") -> "perplexity"
+            matchesDomain("perplexity.ai") -> "perplexity"
+
+            matchesDomain("meta.ai") -> "meta"
+
+            matchesDomain("lumo.proton.me") -> "lumo"
 
             else -> null
         }

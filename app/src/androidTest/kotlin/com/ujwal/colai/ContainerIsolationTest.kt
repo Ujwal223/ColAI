@@ -95,9 +95,9 @@ class ContainerIsolationTest {
             val userAgent = UserAgentGenerator.getOptimizedUserAgent(url)
             assertNotNull("User agent must not be null for $url", userAgent)
 
-            // Must identify as standard Firefox browser
-            assertTrue("User agent must contain 'Firefox' for $url: $userAgent", userAgent.contains("Firefox"))
-            assertTrue("User agent must contain 'Android' for $url: $userAgent", userAgent.contains("Android"))
+            // Must identify as Mobile Safari 18.5 without WebView tokens
+            assertTrue("User agent must contain 'iPhone' for $url: $userAgent", userAgent.contains("iPhone"))
+            assertTrue("User agent must contain 'Safari/604.1' for $url: $userAgent", userAgent.contains("Safari/604.1"))
 
             // Must NOT contain Android WebView signature tokens
             assertFalse("User agent must NOT contain '; wv;' for $url", userAgent.contains("; wv;"))
@@ -117,7 +117,7 @@ class ContainerIsolationTest {
         for (url in ssoUrls) {
             val userAgent = UserAgentGenerator.getOptimizedUserAgent(url)
             assertNotNull("User agent must not be null for $url", userAgent)
-            assertTrue("User agent must identify as Firefox for $url", userAgent.contains("Firefox"))
+            assertTrue("User agent must identify as Mobile Safari for $url", userAgent.contains("Safari/604.1"))
             assertFalse("User agent must not have embedded WebView flag for $url", userAgent.contains("; wv;"))
         }
     }

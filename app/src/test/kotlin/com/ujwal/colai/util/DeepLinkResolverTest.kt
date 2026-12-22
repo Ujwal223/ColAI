@@ -1,6 +1,7 @@
 package com.ujwal.colai.util
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -12,7 +13,7 @@ class DeepLinkResolverTest {
     fun testResolveServiceIdFromHostChatGPT() {
         assertEquals("chatgpt", DeepLinkResolver.resolveServiceIdFromHost("chatgpt.com"))
         assertEquals("chatgpt", DeepLinkResolver.resolveServiceIdFromHost("www.chatgpt.com"))
-        assertEquals("chatgpt", DeepLinkResolver.resolveServiceIdFromHost("chatgpt.com/c/123"))
+        assertEquals("chatgpt", DeepLinkResolver.resolveServiceIdFromHost("accounts.chatgpt.com"))
         assertEquals("chatgpt", DeepLinkResolver.resolveServiceIdFromHost("chat.openai.com"))
         assertEquals("chatgpt", DeepLinkResolver.resolveServiceIdFromHost("openai.com"))
     }
@@ -21,7 +22,7 @@ class DeepLinkResolverTest {
     fun testResolveServiceIdFromHostClaude() {
         assertEquals("claude", DeepLinkResolver.resolveServiceIdFromHost("claude.ai"))
         assertEquals("claude", DeepLinkResolver.resolveServiceIdFromHost("www.claude.ai"))
-        assertEquals("claude", DeepLinkResolver.resolveServiceIdFromHost("claude.ai/chat/new"))
+        assertEquals("claude", DeepLinkResolver.resolveServiceIdFromHost("chat.claude.ai"))
     }
 
     @Test
@@ -51,9 +52,19 @@ class DeepLinkResolverTest {
     }
 
     @Test
+    fun testResolveServiceIdFromHostMetaAndLumo() {
+        assertEquals("meta", DeepLinkResolver.resolveServiceIdFromHost("meta.ai"))
+        assertEquals("meta", DeepLinkResolver.resolveServiceIdFromHost("www.meta.ai"))
+        assertEquals("lumo", DeepLinkResolver.resolveServiceIdFromHost("lumo.proton.me"))
+    }
+
+    @Test
     fun testResolveServiceIdFromUnknownHostReturnsNull() {
         assertNull(DeepLinkResolver.resolveServiceIdFromHost("google.com"))
         assertNull(DeepLinkResolver.resolveServiceIdFromHost("randomai.org"))
+        assertNull(DeepLinkResolver.resolveServiceIdFromHost("notchatgpt.com"))
+        assertNull(DeepLinkResolver.resolveServiceIdFromHost("claude.ai.attacker.example"))
+        assertNull(DeepLinkResolver.resolveUrl("https://chatgpt.com.attacker.example/c/123"))
         assertNull(DeepLinkResolver.resolveServiceIdFromHost(null))
         assertNull(DeepLinkResolver.resolveServiceIdFromHost(""))
     }
@@ -71,10 +82,11 @@ class DeepLinkResolverTest {
     @Test
     fun testResolveUrlWebDomains() {
         // ChatGPT
-        val chatGptTarget = DeepLinkResolver.resolveUrl("https://chatgpt.com/c/chat-123")
+        val chatGptUrl = "https://chatgpt.com/?q=hello%20there"
+        val chatGptTarget = DeepLinkResolver.resolveUrl(chatGptUrl)
         assertTrue(chatGptTarget is DeepLinkTarget.OpenService)
         assertEquals("chatgpt", (chatGptTarget as DeepLinkTarget.OpenService).serviceId)
-        assertEquals("https://chatgpt.com/c/chat-123", chatGptTarget.targetUrl)
+        assertEquals(chatGptUrl, chatGptTarget.targetUrl)
 
         // ChatGPT legacy subdomain
         val openAiTarget = DeepLinkResolver.resolveUrl("https://chat.openai.com")
@@ -110,6 +122,16 @@ class DeepLinkResolverTest {
         val perplexityTarget = DeepLinkResolver.resolveUrl("https://perplexity.ai/search?q=kotlin")
         assertTrue(perplexityTarget is DeepLinkTarget.OpenService)
         assertEquals("perplexity", (perplexityTarget as DeepLinkTarget.OpenService).serviceId)
+
+        // Meta AI
+        val metaTarget = DeepLinkResolver.resolveUrl("https://www.meta.ai/")
+        assertTrue(metaTarget is DeepLinkTarget.OpenService)
+        assertEquals("meta", (metaTarget as DeepLinkTarget.OpenService).serviceId)
+
+        // Proton Lumo
+        val lumoTarget = DeepLinkResolver.resolveUrl("https://lumo.proton.me/guest")
+        assertTrue(lumoTarget is DeepLinkTarget.OpenService)
+        assertEquals("lumo", (lumoTarget as DeepLinkTarget.OpenService).serviceId)
     }
 
     @Test
@@ -191,5 +213,19 @@ class DeepLinkResolverTest {
         assertEquals("com.ujwal.colai.action.WIDGET_CLICK", DeepLinkResolver.ACTION_WIDGET_CLICK)
         assertEquals("com.ujwal.colai.action.WIDGET_MIC", DeepLinkResolver.ACTION_WIDGET_MIC)
         assertEquals("com.ujwal.colai.action.WIDGET_SEARCH", DeepLinkResolver.ACTION_WIDGET_SEARCH)
+    }
+
+    @Test
+    fun testBlockedAppRedirectSchemes() {
+        assertTrue(DeepLinkResolver.isBlockedAppRedirectScheme("instagram://user?username=meta"))
+        assertTrue(DeepLinkResolver.isBlockedAppRedirectScheme("fb://profile/123"))
+        assertTrue(DeepLinkResolver.isBlockedAppRedirectScheme("fb-messenger://share"))
+        assertTrue(DeepLinkResolver.isBlockedAppRedirectScheme("metaai://open"))
+        assertTrue(DeepLinkResolver.isBlockedAppRedirectScheme("meta-ai://open"))
+        assertTrue(DeepLinkResolver.isBlockedAppRedirectScheme("intent://foo#Intent;scheme=https;end"))
+        assertTrue(DeepLinkResolver.isBlockedAppRedirectScheme("market://details?id=com.facebook.orca"))
+        assertFalse(DeepLinkResolver.isBlockedAppRedirectScheme("https://www.meta.ai/"))
+        assertFalse(DeepLinkResolver.isBlockedAppRedirectScheme("https://auth.meta.com/login"))
+        assertFalse(DeepLinkResolver.isBlockedAppRedirectScheme(null))
     }
 }

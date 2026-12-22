@@ -143,10 +143,7 @@ fun AddServiceScreen(
         }
     }
 
-    val isHighContrast = LocalContrastLevel.current == "high"
-    val scaffoldBg = if (isDarkTheme) {
-        if (isHighContrast) Color.Black else CupertinoDarkBg
-    } else CupertinoLightBg
+    val scaffoldBg = com.ujwal.colai.core.ui.theme.ColAITheme.screenBackground(isDarkTheme)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -430,6 +427,7 @@ fun AddServiceScreen(
             ActionSheetAction(
                 title = "Choose from Photos / Files",
                 onClick = {
+                    com.ujwal.colai.core.security.AppLockGuard.suppressNextStop()
                     photoPickerLauncher.launch("image/*")
                 }
             )
@@ -604,7 +602,7 @@ fun LogoEditorDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        val cardBg = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
+        val cardBg = com.ujwal.colai.core.ui.theme.ColAITheme.cardSurface(isDark)
         val textColor = if (isDark) Color.White else Color.Black
 
         Box(
@@ -645,7 +643,7 @@ fun LogoEditorDialog(
                     modifier = Modifier
                         .size(160.dp)
                         .clip(RoundedCornerShape(32.dp))
-                        .background(if (isDark) Color(0xFF151517) else Color(0xFFE5E5EA))
+                        .background(if (isDark) Color(0xFF111215) else Color(0xFFEAE6DC))
                         .border(1.dp, if (isDark) Color(0x33FFFFFF) else Color(0x1F000000), RoundedCornerShape(32.dp)),
                     contentAlignment = Alignment.Center
                 ) {

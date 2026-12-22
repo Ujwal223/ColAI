@@ -75,11 +75,20 @@ fun CupertinoSetupRecoveryKeyDialog(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val shakeOffset = remember { Animatable(0f) }
 
-    val cardBg = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
-    val cardBorder = if (isDark) Color(0x33FFFFFF) else Color(0x18000000)
+    val isHighContrast = com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast
+    val cardBg = if (isDark) {
+        if (isHighContrast) Color(0xFF141418) else Color(0xFF1C1C1E)
+    } else {
+        Color(0xFFFFFFFF)
+    }
+    val cardBorder = com.ujwal.colai.core.ui.theme.ColAITheme.cardBorderColor(isDark)
     val textColor = if (isDark) Color.White else Color.Black
     val inputBg = if (isDark) Color(0x20FFFFFF) else Color(0x0C000000)
-    val inputBorder = if (isDark) Color(0x38FFFFFF) else Color(0x1F000000)
+    val inputBorder = if (isDark) {
+        if (isHighContrast) Color(0x66FFFFFF) else Color(0x38FFFFFF)
+    } else {
+        if (isHighContrast) Color(0x45000000) else Color(0x1F000000)
+    }
 
     fun triggerShake() {
         scope.launch {
@@ -300,11 +309,20 @@ fun CupertinoResetWithRecoveryKeyDialog(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val shakeOffset = remember { Animatable(0f) }
 
-    val cardBg = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
-    val cardBorder = if (isDark) Color(0x33FFFFFF) else Color(0x18000000)
+    val isHighContrast = com.ujwal.colai.core.ui.theme.ColAITheme.isHighContrast
+    val cardBg = if (isDark) {
+        if (isHighContrast) Color(0xFF141418) else Color(0xFF1C1C1E)
+    } else {
+        Color(0xFFFFFFFF)
+    }
+    val cardBorder = com.ujwal.colai.core.ui.theme.ColAITheme.cardBorderColor(isDark)
     val textColor = if (isDark) Color.White else Color.Black
     val inputBg = if (isDark) Color(0x20FFFFFF) else Color(0x0C000000)
-    val inputBorder = if (isDark) Color(0x38FFFFFF) else Color(0x1F000000)
+    val inputBorder = if (isDark) {
+        if (isHighContrast) Color(0x66FFFFFF) else Color(0x38FFFFFF)
+    } else {
+        if (isHighContrast) Color(0x45000000) else Color(0x1F000000)
+    }
 
     fun triggerShake() {
         scope.launch {

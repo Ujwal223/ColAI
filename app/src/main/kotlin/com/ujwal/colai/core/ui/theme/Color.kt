@@ -8,30 +8,30 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // ==============================================================================
-// 1. OLED Base & System Canvas Colors
+// 1. Arena-Aligned Canvas & Surface Colors (Dark Obsidian & Warm Cream)
 // ==============================================================================
-val PitchBlack = Color(0xFF050508)          // Pitch OLED Black (#050508)
-val DarkSurface = Color(0xFF0D0E15)         // Deep Void Surface
-val DarkSurfaceElevated = Color(0xFF141622) // Elevated Surface
-val DarkSurfaceContainer = Color(0xFF1C1E2D)// Card Container
+val PitchBlack = Color(0xFF111215)          // Arena Dark Canvas (#111215)
+val DarkSurface = Color(0xFF16171B)         // Arena Dark Surface (#16171B)
+val DarkSurfaceElevated = Color(0xFF1C1E24) // Arena Dark Elevated (#1C1E24)
+val DarkSurfaceContainer = Color(0xFF23252E)// Arena Dark Container (#23252E)
 
-val LuminousMist = Color(0xFFF6F7FA)        // Luminous Mist (#F6F7FA)
-val LightSurface = Color(0xFFFFFFFF)        // Pure White Surface
-val LightSurfaceElevated = Color(0xFFF0F2F7)// Elevated White-Grey
-val LightSurfaceContainer = Color(0xFFE8EBF2)// Card Container
+val LuminousMist = Color(0xFFF4F1EA)        // Arena Cream Canvas (#F4F1EA)
+val LightSurface = Color(0xFFFFFFFF)        // Pure White Card Surface
+val LightSurfaceElevated = Color(0xFFF8F6F0)// Soft Cream Elevated Surface
+val LightSurfaceContainer = Color(0xFFEAE6DC)// Warm Cream Container
 
 // ==============================================================================
 // 2. Official Apple iOS System Card Surfaces & Specular Lighting
 // ==============================================================================
-val GlassDarkSurface = Color(0xFF1C1C1E)          // Apple Secondary System Grouped Background
-val GlassDarkSurfaceElevated = Color(0xFF2C2C2E)  // Apple Tertiary System Grouped Background
+val GlassDarkSurface = Color(0xFF16171B)          // Arena Dark Card Surface
+val GlassDarkSurfaceElevated = Color(0xFF1C1E24)  // Arena Dark Elevated Surface
 val GlassDarkBorderStart = Color(0x38FFFFFF)      // Subtle Top-Left Specular Refraction
 val GlassDarkBorderEnd = Color(0x18FFFFFF)        // Subtle Bottom-Right Specular Exit
 val GlassDarkHighlight = Color(0x20FFFFFF)        // Internal Ambient Highlight
 val GlassDarkShadow = Color(0x66000000)           // 40% Ambient Drop Shadow
 
-val GlassLightSurface = Color(0xFFFFFFFF)         // Apple Pure White Card Surface
-val GlassLightSurfaceElevated = Color(0xFFF2F2F7) // Apple System Grouped Elevated
+val GlassLightSurface = Color(0xFFFFFFFF)         // Elevated White Surface on Cream
+val GlassLightSurfaceElevated = Color(0xFFF8F6F0) // Warm Cream Elevated Surface
 val GlassLightBorderStart = Color(0x18000000)     // Hairline Light Border
 val GlassLightBorderEnd = Color(0x0C000000)       // Ambient Rim
 val GlassLightHighlight = Color(0x40FFFFFF)       // Internal Ambient Highlight
@@ -109,11 +109,11 @@ val ColAIDarkColorScheme = darkColorScheme(
     tertiary = BrandChatGPT,
     onTertiary = PitchBlack,
     background = PitchBlack,
-    onBackground = Color(0xFFF3F4F6),
+    onBackground = Color(0xFFF5F5F7),
     surface = DarkSurface,
-    onSurface = Color(0xFFF3F4F6),
+    onSurface = Color(0xFFF5F5F7),
     surfaceVariant = DarkSurfaceElevated,
-    onSurfaceVariant = Color(0xFF9CA3AF),
+    onSurfaceVariant = Color(0xFF9899A2),
     outline = Color(0x33FFFFFF),
     outlineVariant = Color(0x1AFFFFFF),
     error = CrimsonError,
@@ -132,11 +132,11 @@ val ColAILightColorScheme = lightColorScheme(
     tertiary = BrandChatGPT,
     onTertiary = Color.White,
     background = LuminousMist,
-    onBackground = Color(0xFF111827),
+    onBackground = Color(0xFF18181B),
     surface = LightSurface,
-    onSurface = Color(0xFF111827),
+    onSurface = Color(0xFF18181B),
     surfaceVariant = LightSurfaceElevated,
-    onSurfaceVariant = Color(0xFF4B5563),
+    onSurfaceVariant = Color(0xFF6E6D68),
     outline = Color(0x26000000),
     outlineVariant = Color(0x14000000),
     error = CrimsonError,

@@ -117,22 +117,21 @@ class HomeViewModel(
     private fun preloadTopServices() {
         viewModelScope.launch(ioDispatcher) {
             try {
+                kotlinx.coroutines.delay(1500L)
+                if (!com.ujwal.colai.core.engine.GeckoRuntimeManager.isInitialized) return@launch
+
                 val services = serviceDao.getAllServicesList()
                 if (services.isEmpty()) return@launch
 
                 val activeId = encryptedStorage.getActiveServiceId() ?: services.firstOrNull()?.id
-                val topServices = services.sortedByDescending { it.id == activeId }.take(2)
+                val topServices = services.sortedByDescending { it.id == activeId }.take(1)
                 val pool = com.ujwal.colai.core.engine.GeckoSessionPool.getInstance()
 
                 for (service in topServices) {
                     val defaultSession = sessionDao.getDefaultSessionForService(service.id)
                         ?: sessionDao.getSessionsForServiceList(service.id).firstOrNull()
                     if (defaultSession != null) {
-                        val effectiveContextId = if (defaultSession.isDefault && encryptedStorage.isSharedPersonalCookiesEnabled()) {
-                            "shared_personal_container"
-                        } else {
-                            defaultSession.id
-                        }
+                        val effectiveContextId = encryptedStorage.resolveEffectiveContextId(defaultSession)
                         if (!pool.hasSession(defaultSession.id)) {
                             withContext(Dispatchers.Main) {
                                 pool.preloadSession(
